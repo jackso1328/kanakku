@@ -42,20 +42,33 @@ const VALID_MODELS: AppSettings['modelId'][] = [
 
 export const DEFAULT_SETTINGS: AppSettings = {
   id: 'singleton',
-  language: 'ta',
+  language: 'en',
   modelId: VALID_MODELS.includes(DEFAULT_MODEL_ENV)
     ? DEFAULT_MODEL_ENV
     : 'onnx-community/whisper-base',
   upiId: '',
-  shopName: 'முருகன் ஸ்டோர்ஸ் · Murugan Stores',
+  shopName: 'Murugan Stores · முருகன் ஸ்டோர்ஸ்',
   hasRealEntry: false,
   voiceEntriesCount: 0,
   modelCachedIds: [],
+  defaultEnMigrated: true,
 };
 
 export async function getOrInitSettings(): Promise<AppSettings> {
   const existing = await db.settings.get('singleton');
-  if (existing) return existing;
+  if (existing) {
+    if (!existing.defaultEnMigrated) {
+      const migrated: AppSettings = {
+        ...existing,
+        language: 'en',
+        shopName: 'Murugan Stores · முருகன் ஸ்டோர்ஸ்',
+        defaultEnMigrated: true,
+      };
+      await db.settings.put(migrated);
+      return migrated;
+    }
+    return existing;
+  }
   await db.settings.put(DEFAULT_SETTINGS);
   return DEFAULT_SETTINGS;
 }

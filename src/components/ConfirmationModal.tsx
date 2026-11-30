@@ -29,15 +29,16 @@ type ModalStage =
 
 const COMMON_RUPEE_CHIPS = [50, 100, 150, 180, 200, 250, 300, 500, 1000];
 
-const INTENT_OPTIONS: Array<{ intent: ActionIntent; ta: string; en: string }> = [
-  { intent: 'ledger_credit', ta: 'கடன் (உதார்)', en: 'Credit given' },
-  { intent: 'ledger_payment', ta: 'வரவு (திரும்ப கொடுத்தாங்க)', en: 'Payment received' },
-  { intent: 'reminder', ta: 'நினைவூட்டல்', en: 'Reminder only' },
-  { intent: 'customer_message', ta: 'வாட்ஸ்அப் செய்தி', en: 'WhatsApp draft' },
+const INTENT_OPTIONS: Array<{ intent: ActionIntent; en: string; ta: string }> = [
+  { intent: 'ledger_credit', en: 'Credit given (Kadan)', ta: 'கடன் (உதார்)' },
+  { intent: 'ledger_payment', en: 'Payment received', ta: 'வரவு (திரும்ப கொடுத்தாங்க)' },
+  { intent: 'reminder', en: 'Reminder only', ta: 'நினைவூட்டல்' },
+  { intent: 'customer_message', en: 'WhatsApp message draft', ta: 'வாட்ஸ்அப் செய்தி' },
 ];
 
 export const ConfirmationModal: React.FC = () => {
   const {
+    settings,
     activeConfirmItem,
     customers,
     modelStatus,
@@ -47,13 +48,14 @@ export const ConfirmationModal: React.FC = () => {
     captureShortSnippet,
   } = useVoiceEngine();
 
+  const isTa = settings.language === 'ta';
+
   const [draftAction, setDraftAction] = useState<ParsedAction | null>(null);
   const [stage, setStage] = useState<ModalStage>('confirm');
   const [listeningReply, setListeningReply] = useState(false);
   const [heardReplyText, setHeardReplyText] = useState<string | null>(null);
   const spokenOnceForStageRef = useRef<string>('');
 
-  // Initialize local draft when a new inbox item opens for confirmation
   useEffect(() => {
     if (!activeConfirmItem?.proposedAction) {
       setDraftAction(null);
@@ -71,7 +73,6 @@ export const ConfirmationModal: React.FC = () => {
     }
   }, [activeConfirmItem]);
 
-  // Speak prompt aloud whenever stage or core draft changes, then optionally listen up to 3s for spoken answer
   useEffect(() => {
     if (!activeConfirmItem || !draftAction) return;
 
@@ -84,21 +85,20 @@ export const ConfirmationModal: React.FC = () => {
       if (stage === 'clarify') {
         const q =
           draftAction.clarificationQuestionSpeech ||
-          'Sariya puriyala. marubadiyum sollunga.';
-        await speakAloud(q);
+          'Could not understand clearly. Please say again.';
+        await speakAloud(q, isTa);
         return;
       }
 
       if (stage === 'choose_field') {
-        await speakAloud('Enna maatharanum?');
+        await speakAloud(isTa ? 'Enna maatharanum?' : 'Which field should be changed? Enna maatharanum?', isTa);
         return;
       }
 
       if (stage === 'confirm') {
         const summary = buildConfirmationSummary(draftAction);
-        await speakAloud(summary.speechText);
+        await speakAloud(summary.speechText, isTa);
 
-        // Automatically listen up to 3s for spoken yes/no ("aama" / "illa") if Whisper model is ready & real voice flow
         if (!cancelled && modelStatus === 'ready' && activeConfirmItem.source === 'voice') {
           setListeningReply(true);
           const reply = await captureShortSnippet(3000);
@@ -124,6 +124,7 @@ export const ConfirmationModal: React.FC = () => {
     activeConfirmItem,
     draftAction,
     stage,
+    isTa,
     modelStatus,
     captureShortSnippet,
     confirmActiveItem,
@@ -148,12 +149,12 @@ export const ConfirmationModal: React.FC = () => {
       clarificationQuestionTamil:
         (draftAction.intent === 'ledger_credit' || draftAction.intent === 'ledger_payment') &&
         !draftAction.amount
-          ? 'எவ்வளவு ரூபாய்? தொகை சொல்லுங்க.'
+          ? 'How many rupees? · எவ்வளவு ரூபாய்?'
           : undefined,
       clarificationQuestionSpeech:
         (draftAction.intent === 'ledger_credit' || draftAction.intent === 'ledger_payment') &&
         !draftAction.amount
-          ? 'Evvalavu rupa? Thogai sollunga.'
+          ? 'Evvalavu rupa? How many rupees?'
           : undefined,
       confidence: Math.max(0.88, draftAction.confidence),
     };
@@ -196,7 +197,7 @@ export const ConfirmationModal: React.FC = () => {
     const spoken = await captureShortSnippet(3500);
     setListeningReply(false);
     if (!spoken) {
-      await speakAloud('Sorry, marubadiyum sollunga');
+      await speakAloud('Sorry, marubadiyum sollunga', isTa);
       return;
     }
     setHeardReplyText(spoken);
@@ -223,7 +224,7 @@ export const ConfirmationModal: React.FC = () => {
       if (val && val > 0) {
         applyAmount(val);
       } else {
-        await speakAloud('Evvalavu rupa? Marubadiyum sollunga');
+        await speakAloud('Evvalavu rupa? Marubadiyum sollunga', isTa);
       }
     } else if (targetField === 'date') {
       const d = extractDueDate(spoken);
@@ -247,7 +248,6 @@ export const ConfirmationModal: React.FC = () => {
   return (
     <div className="overlay-backdrop" role="dialog" aria-modal="true" aria-label="Confirm entry">
       <div className="modal-panel">
-        {/* Source badge & replay header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
           <span
             className={`badge ${
@@ -255,19 +255,26 @@ export const ConfirmationModal: React.FC = () => {
             }`}
           >
             {activeConfirmItem.source === 'voice'
-              ? 'குரல் பதிவு · by voice'
-              : 'மாதிரி வாக்கியம் · typed sample, not voice'}
+              ? 'By voice · குரல் பதிவு'
+              : 'Typed sample, not voice'}
           </span>
 
           <div style={{ display: 'flex', gap: 8 }}>
             <button
               type="button"
               className="btn btn-compact"
-              onClick={() => speakAloud(stage === 'clarify' ? (draftAction.clarificationQuestionSpeech || summary.speechText) : summary.speechText)}
-              title="மீண்டும் கேள் · Read aloud again"
+              onClick={() =>
+                speakAloud(
+                  stage === 'clarify'
+                    ? draftAction.clarificationQuestionSpeech || summary.speechText
+                    : summary.speechText,
+                  isTa
+                )
+              }
+              title="Read aloud again"
             >
               <VolumeIcon size={18} />
-              <span>கேள்</span>
+              <span>{isTa ? 'கேள்' : 'Read aloud'}</span>
             </button>
             <button
               type="button"
@@ -280,7 +287,6 @@ export const ConfirmationModal: React.FC = () => {
           </div>
         </div>
 
-        {/* Original spoken transcript */}
         <div
           style={{
             marginTop: 14,
@@ -295,14 +301,15 @@ export const ConfirmationModal: React.FC = () => {
           "{draftAction.rawTranscript}"
         </div>
 
-        {/* STAGE 1: CLARIFYING QUESTION (low confidence, ambiguous customer, or missing amount) */}
         {stage === 'clarify' && (
           <div style={{ marginTop: 16 }}>
             <div className="confirm-display-ta">
-              {draftAction.clarificationQuestionTamil || 'யாருக்கு, எவ்வளவு ரூபாய்?'}
+              {isTa
+                ? draftAction.clarificationQuestionTamil || 'யாருக்கு, எவ்வளவு ரூபாய்?'
+                : draftAction.clarificationQuestionSpeech || 'Who is this for, and how many rupees?'}
             </div>
             <p className="confirm-display-sub">
-              {draftAction.clarificationQuestionSpeech}
+              {isTa ? draftAction.clarificationQuestionSpeech : draftAction.clarificationQuestionTamil}
             </p>
 
             {(draftAction.clarificationNeeded === 'ambiguous_customer' ||
@@ -316,7 +323,7 @@ export const ConfirmationModal: React.FC = () => {
                     onClick={() => handleSpeakFieldValue('customer')}
                   >
                     <MicIcon size={20} />
-                    <span>{listeningReply ? 'கேட்கிறது... (Listening)' : 'பெயர் சொல்லுங்க · Speak name'}</span>
+                    <span>{listeningReply ? 'Listening...' : 'Speak customer name'}</span>
                   </button>
                 )}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
@@ -327,7 +334,7 @@ export const ConfirmationModal: React.FC = () => {
                       className="btn"
                       onClick={() => applyCustomer(c)}
                     >
-                      {c.nameTamil}
+                      {isTa ? c.nameTamil : `${c.nameRoman} (${c.nameTamil})`}
                     </button>
                   ))}
                 </div>
@@ -343,7 +350,7 @@ export const ConfirmationModal: React.FC = () => {
                     onClick={() => handleSpeakFieldValue('amount')}
                   >
                     <MicIcon size={20} />
-                    <span>{listeningReply ? 'கேட்கிறது... (Listening)' : 'தொகை சொல்லுங்க · Speak amount'}</span>
+                    <span>{listeningReply ? 'Listening...' : 'Speak amount'}</span>
                   </button>
                 )}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -363,13 +370,15 @@ export const ConfirmationModal: React.FC = () => {
           </div>
         )}
 
-        {/* STAGE 2: VOICE & BUTTON CONFIRMATION ("..., Sariya?") */}
         {stage === 'confirm' && (
           <div>
-            <div className="confirm-display-ta">{summary.displayTamil}</div>
-            <p className="confirm-display-sub">{summary.speechText}</p>
+            <div className="confirm-display-ta">
+              {isTa ? summary.displayTamil : summary.speechText}
+            </div>
+            <p className="confirm-display-sub">
+              {isTa ? summary.speechText : summary.displayTamil}
+            </p>
 
-            {/* Structured parsed fields preview */}
             <div
               style={{
                 display: 'grid',
@@ -382,39 +391,40 @@ export const ConfirmationModal: React.FC = () => {
               }}
             >
               <div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>யாருக்கு · Customer</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>Customer · யாருக்கு</div>
                 <div style={{ fontWeight: 700 }}>
-                  {draftAction.matchedCustomer?.nameTamil || draftAction.spokenCustomerName}
+                  {isTa
+                    ? draftAction.matchedCustomer?.nameTamil || draftAction.spokenCustomerName
+                    : draftAction.spokenCustomerName || draftAction.matchedCustomer?.nameRoman}
                 </div>
               </div>
               <div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>தொகை · Amount</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>Amount · தொகை</div>
                 <div style={{ fontWeight: 700 }}>
                   {draftAction.amount ? formatINR(draftAction.amount) : '—'}
                 </div>
               </div>
               {draftAction.items && (
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>பொருட்கள் · Items</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>Items · பொருட்கள்</div>
                   <div style={{ fontWeight: 600 }}>{draftAction.items}</div>
                 </div>
               )}
               {draftAction.dueLabel && (
                 <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>தேதி · Due / Reminder</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>Due / Reminder · தேதி</div>
                   <div style={{ fontWeight: 600 }}>{draftAction.dueLabel}</div>
                 </div>
               )}
             </div>
 
-            {/* Live 3s voice confirmation status */}
             <div style={{ marginTop: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
                 {listeningReply
-                  ? 'கேட்கிறது (3 விநாடி): "ஆமா" அல்லது "இல்ல" சொல்லுங்க...'
+                  ? 'Listening (3s): say "Yes / Aama" or "No / Illa"...'
                   : heardReplyText
-                    ? `கேட்டது: "${heardReplyText}"`
-                    : 'நம்பிக்கை · Confidence: ' + Math.round(draftAction.confidence * 100) + '%'}
+                    ? `Heard: "${heardReplyText}"`
+                    : `Confidence: ${Math.round(draftAction.confidence * 100)}%`}
               </span>
               {modelStatus === 'ready' && !listeningReply && (
                 <button
@@ -423,21 +433,20 @@ export const ConfirmationModal: React.FC = () => {
                   onClick={handleVoiceListenYesNo}
                 >
                   <MicIcon size={16} />
-                  <span>குரலில் பதில் சொல் · Speak Yes/No</span>
+                  <span>Speak Yes / No</span>
                 </button>
               )}
             </div>
 
-            {/* TWO HUGE BUTTONS: ஆமா (yes) and இல்ல (no) */}
             <div className="confirm-yes-no-grid">
               <button
                 type="button"
                 className="btn-huge-yes"
                 onClick={() => confirmActiveItem(draftAction)}
               >
-                <span>ஆமா</span>
+                <span>{isTa ? 'ஆமா' : 'Yes · ஆமா'}</span>
                 <span style={{ fontSize: '0.85rem', fontWeight: 500, opacity: 0.92 }}>
-                  Yes, save
+                  Confirm & save
                 </span>
               </button>
 
@@ -446,39 +455,42 @@ export const ConfirmationModal: React.FC = () => {
                 className="btn-huge-no"
                 onClick={() => setStage('choose_field')}
               >
-                <span>இல்ல</span>
+                <span>{isTa ? 'இல்ல' : 'No · இல்ல'}</span>
                 <span style={{ fontSize: '0.85rem', fontWeight: 500, color: 'var(--ink-muted)' }}>
-                  No, change
+                  Change a field
                 </span>
               </button>
             </div>
           </div>
         )}
 
-        {/* STAGE 3: ON "NO" -> "Enna maatharanum?" — re-capture ONLY the wrong field */}
         {stage === 'choose_field' && (
           <div style={{ marginTop: 16 }}>
-            <div className="confirm-display-ta">என்ன மாத்தணும்?</div>
-            <p className="confirm-display-sub">Enna maatharanum? · Tap only the field to change</p>
+            <div className="confirm-display-ta">
+              {isTa ? 'என்ன மாத்தணும்?' : 'What should be changed?'}
+            </div>
+            <p className="confirm-display-sub">
+              Enna maatharanum? · Tap only the wrong field to re-capture
+            </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
               <button type="button" className="btn" onClick={() => setStage('edit_customer')}>
-                யாருக்கு · Customer
+                Customer · யாருக்கு
               </button>
               <button type="button" className="btn" onClick={() => setStage('edit_amount')}>
-                தொகை ₹ · Amount
+                Amount ₹ · தொகை
               </button>
               <button type="button" className="btn" onClick={() => setStage('edit_intent')}>
-                வகை · Credit / Paid
+                Type · Credit / Paid
               </button>
               <button type="button" className="btn" onClick={() => setStage('edit_date')}>
-                தேதி · Reminder Date
+                Due Date · தேதி
               </button>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 16, gap: 10 }}>
               <button type="button" className="btn" onClick={() => setStage('confirm')}>
-                திரும்பு · Back
+                Back
               </button>
               <button
                 type="button"
@@ -486,16 +498,15 @@ export const ConfirmationModal: React.FC = () => {
                 style={{ color: 'var(--overdue)', borderColor: '#E7B9B1' }}
                 onClick={() => discardInboxItem(activeConfirmItem.id)}
               >
-                வேண்டாம் · Discard entry
+                Discard entry · வேண்டாம்
               </button>
             </div>
           </div>
         )}
 
-        {/* SINGLE-FIELD RE-CAPTURE: CUSTOMER */}
         {stage === 'edit_customer' && (
           <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>யாருக்கு? · Choose or speak customer</div>
+            <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>Select or speak customer</div>
             {modelStatus === 'ready' && (
               <button
                 type="button"
@@ -503,24 +514,23 @@ export const ConfirmationModal: React.FC = () => {
                 onClick={() => handleSpeakFieldValue('customer')}
               >
                 <MicIcon size={20} />
-                <span>{listeningReply ? 'கேட்கிறது...' : 'பெயர் மட்டும் சொல்லுங்க · Speak name'}</span>
+                <span>{listeningReply ? 'Listening...' : 'Speak customer name'}</span>
               </button>
             )}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
               {customers.map((c) => (
                 <button key={c.id} type="button" className="btn" onClick={() => applyCustomer(c)}>
-                  {c.nameTamil}
+                  {isTa ? c.nameTamil : `${c.nameRoman} (${c.nameTamil})`}
                 </button>
               ))}
             </div>
           </div>
         )}
 
-        {/* SINGLE-FIELD RE-CAPTURE: AMOUNT (Voice + Tap-pad, NO typing box) */}
         {stage === 'edit_amount' && (
           <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>
-              தொகை மாற்று · Current: {formatINR(draftAction.amount || 0)}
+              Change amount · Current: {formatINR(draftAction.amount || 0)}
             </div>
             {modelStatus === 'ready' && (
               <button
@@ -529,7 +539,7 @@ export const ConfirmationModal: React.FC = () => {
                 onClick={() => handleSpeakFieldValue('amount')}
               >
                 <MicIcon size={20} />
-                <span>{listeningReply ? 'கேட்கிறது...' : 'புதிய தொகை சொல்லுங்க · Speak amount'}</span>
+                <span>{listeningReply ? 'Listening...' : 'Speak new amount'}</span>
               </button>
             )}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
@@ -558,15 +568,14 @@ export const ConfirmationModal: React.FC = () => {
             </div>
             <button type="button" className="btn btn-primary" onClick={() => setStage('confirm')}>
               <CheckIcon size={18} />
-              <span>சரி · Done ({formatINR(draftAction.amount || 0)})</span>
+              <span>Done ({formatINR(draftAction.amount || 0)})</span>
             </button>
           </div>
         )}
 
-        {/* SINGLE-FIELD RE-CAPTURE: ACTION TYPE */}
         {stage === 'edit_intent' && (
           <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>வகை தேர்வு · Select entry type</div>
+            <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>Select entry type</div>
             {INTENT_OPTIONS.map((opt) => (
               <button
                 key={opt.intent}
@@ -578,17 +587,16 @@ export const ConfirmationModal: React.FC = () => {
                   setStage('confirm');
                 }}
               >
-                <span>{opt.ta}</span>
-                <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>{opt.en}</span>
+                <span>{opt.en}</span>
+                <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>{opt.ta}</span>
               </button>
             ))}
           </div>
         )}
 
-        {/* SINGLE-FIELD RE-CAPTURE: DUE DATE */}
         {stage === 'edit_date' && (
           <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>நினைவூட்டல் தேதி · Choose reminder day</div>
+            <div style={{ fontWeight: 700, fontSize: '1.1rem' }}>Choose reminder day</div>
             {modelStatus === 'ready' && (
               <button
                 type="button"
@@ -596,7 +604,7 @@ export const ConfirmationModal: React.FC = () => {
                 onClick={() => handleSpeakFieldValue('date')}
               >
                 <MicIcon size={20} />
-                <span>{listeningReply ? 'கேட்கிறது...' : 'தேதி சொல்லுங்க · Speak day'}</span>
+                <span>{listeningReply ? 'Listening...' : 'Speak day'}</span>
               </button>
             )}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
@@ -629,10 +637,6 @@ export const ConfirmationModal: React.FC = () => {
   );
 };
 
-/**
- * Post-confirmation sheet displaying saved confirmation and optional prefilled wa.me link
- * (never auto-sends, never moves money).
- */
 export const OutcomeReceiptModal: React.FC = () => {
   const { lastOutcome, clearLastOutcome } = useVoiceEngine();
   if (!lastOutcome) return null;
@@ -641,17 +645,17 @@ export const OutcomeReceiptModal: React.FC = () => {
     <div className="overlay-backdrop" role="dialog" aria-modal="true" aria-label="Entry saved">
       <div className="modal-panel" style={{ maxWidth: 480 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span className="saved-pill">சேமிக்கப்பட்டது ✓ · Saved</span>
+          <span className="saved-pill">Saved ✓ · சேமிக்கப்பட்டது</span>
           <button type="button" className="btn btn-compact" onClick={clearLastOutcome}>
             <CloseIcon size={18} />
           </button>
         </div>
 
         <h3 style={{ margin: '14px 0 4px', fontSize: '1.25rem' }}>
-          {lastOutcome.customer.nameTamil} ({lastOutcome.customer.nameRoman})
+          {lastOutcome.customer.nameRoman} ({lastOutcome.customer.nameTamil})
         </h3>
         <p style={{ margin: '0 0 14px', color: 'var(--ink-muted)', fontSize: '0.92rem' }}>
-          தற்போதைய பாக்கி · Updated balance:{' '}
+          Updated balance:{' '}
           <strong style={{ color: 'var(--ink)' }}>{formatINR(lastOutcome.customer.balance)}</strong>
         </p>
 
@@ -666,7 +670,7 @@ export const OutcomeReceiptModal: React.FC = () => {
             }}
           >
             <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginBottom: 6 }}>
-              வாட்ஸ்அப் முன்வரைவு · Prefilled WhatsApp draft (never auto-sent)
+              Prefilled WhatsApp draft (never auto-sent)
             </div>
             <div style={{ fontSize: '0.95rem', whiteSpace: 'pre-wrap', marginBottom: 12 }}>
               {lastOutcome.whatsappDraft.message}
@@ -680,7 +684,7 @@ export const OutcomeReceiptModal: React.FC = () => {
               onClick={clearLastOutcome}
             >
               <MessageIcon size={20} />
-              <span>வாட்ஸ்அப்பில் திற · Open in WhatsApp</span>
+              <span>Open in WhatsApp</span>
             </a>
           </div>
         )}
@@ -691,16 +695,13 @@ export const OutcomeReceiptModal: React.FC = () => {
           style={{ width: '100%' }}
           onClick={clearLastOutcome}
         >
-          மூடு · Done
+          Done
         </button>
       </div>
     </div>
   );
 };
 
-/**
- * Demo Mode Drawer: "Try sample phrases" (clearly labelled "typed sample, not voice")
- */
 export const SamplePhrasesDrawer: React.FC = () => {
   const { sampleDrawerOpen, setSampleDrawerOpen, runSamplePhrase } = useVoiceEngine();
   if (!sampleDrawerOpen) return null;
@@ -718,7 +719,7 @@ export const SamplePhrasesDrawer: React.FC = () => {
           <div>
             <span className="badge badge-sample">Typed sample, not voice</span>
             <h2 style={{ margin: '8px 0 2px', fontSize: '1.25rem' }}>
-              மாதிரி வாக்கியங்கள் · Try sample phrases
+              Try sample phrases
             </h2>
           </div>
           <button
@@ -732,8 +733,7 @@ export const SamplePhrasesDrawer: React.FC = () => {
         </div>
 
         <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-          இவை குரல் பதிவு அல்ல — அதே விதிப் பகுப்பாய்வி மற்றும் குரல் உறுதிப்படுத்தல் வழியாகச் செல்லும் தட்டச்சு மாதிரிகள்.
-          Each phrase runs through the exact same Tanglish rule parser and confirmation flow, labelled clearly as a typed sample.
+          Each phrase runs through the exact same Tanglish/English rule parser and voice confirmation flow, clearly labelled as a typed sample rather than live microphone transcription.
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>

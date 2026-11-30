@@ -113,4 +113,5 @@ export interface AppSettings {
   hasRealEntry: boolean;
   voiceEntriesCount: number;
   modelCachedIds: WhisperModelId[];
+  defaultEnMigrated?: boolean;
 }

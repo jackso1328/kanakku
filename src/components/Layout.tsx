@@ -23,7 +23,10 @@ export const Layout: React.FC = () => {
     modelStatus,
     downloadPercent,
     downloadModel,
+    updateSettings,
   } = useVoiceEngine();
+
+  const isTa = settings.language === 'ta';
 
   const inboxCount =
     useLiveQuery(
@@ -56,16 +59,19 @@ export const Layout: React.FC = () => {
 
   return (
     <div className="app-shell">
-      {/* Left rail on desktop -> Bottom bar on mobile */}
       <aside className="nav-rail" aria-label="Main navigation">
         <div className="brand-block">
           <div className="brand-tamil">
             <span className="brand-mark" aria-hidden="true">
-              க
+              {isTa ? 'க' : 'K'}
             </span>
-            <span>கணக்கு</span>
+            <span>{isTa ? 'கணக்கு' : 'Kanakku'}</span>
           </div>
-          <div className="brand-sub">Kanakku · குரல் கடன் குறிப்பேடு</div>
+          <div className="brand-sub">
+            {isTa
+              ? 'Kanakku · குரல் கடன் குறிப்பேடு'
+              : 'Voice Credit Notebook · கணக்கு'}
+          </div>
         </div>
 
         <nav className="nav-list">
@@ -76,8 +82,8 @@ export const Layout: React.FC = () => {
           >
             <TodayIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">இன்று</span>
-              <span className="nav-label-en">Today</span>
+              <span className="nav-label-ta">{isTa ? 'இன்று' : 'Today'}</span>
+              <span className="nav-label-en">{isTa ? 'Today' : 'இன்று'}</span>
             </span>
           </NavLink>
 
@@ -87,8 +93,8 @@ export const Layout: React.FC = () => {
           >
             <InboxIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">குரல் பெட்டி</span>
-              <span className="nav-label-en">Voice inbox</span>
+              <span className="nav-label-ta">{isTa ? 'குரல் பெட்டி' : 'Voice inbox'}</span>
+              <span className="nav-label-en">{isTa ? 'Voice inbox' : 'குரல் பெட்டி'}</span>
             </span>
             {inboxCount > 0 && <span className="nav-badge">{inboxCount}</span>}
           </NavLink>
@@ -99,8 +105,8 @@ export const Layout: React.FC = () => {
           >
             <UsersIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">கடன்</span>
-              <span className="nav-label-en">Kadan</span>
+              <span className="nav-label-ta">{isTa ? 'கடன்' : 'Kadan'}</span>
+              <span className="nav-label-en">{isTa ? 'Customers' : 'வாடிக்கையாளர்'}</span>
             </span>
           </NavLink>
 
@@ -110,8 +116,8 @@ export const Layout: React.FC = () => {
           >
             <BellIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">நினைவூட்டல்</span>
-              <span className="nav-label-en">Reminders</span>
+              <span className="nav-label-ta">{isTa ? 'நினைவூட்டல்' : 'Reminders'}</span>
+              <span className="nav-label-en">{isTa ? 'Reminders' : 'நினைவூட்டல்'}</span>
             </span>
             {dueRemindersCount > 0 && (
               <span className="nav-badge nav-badge-overdue">
@@ -126,28 +132,45 @@ export const Layout: React.FC = () => {
           >
             <SettingsIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">அமைப்புகள்</span>
-              <span className="nav-label-en">Settings</span>
+              <span className="nav-label-ta">{isTa ? 'அமைப்புகள்' : 'Settings'}</span>
+              <span className="nav-label-en">{isTa ? 'Settings' : 'அமைப்புகள்'}</span>
             </span>
           </NavLink>
         </nav>
 
         <div className="rail-footer">
-          100% ஆஃப்லைன் · On-device IndexedDB & Whisper
+          {isTa
+            ? '100% ஆஃப்லைன் · On-device IndexedDB & Whisper'
+            : '100% Offline · On-device IndexedDB & Whisper'}
         </div>
       </aside>
 
       <div className="main-area">
-        {/* Persistent Top Header with Model Status Chip + One-Tap Download */}
         <header className="top-header">
           <div className="header-shop">
-            <span className="header-shop-title">{settings.shopName}</span>
+            <span className="header-shop-title">
+              {isTa ? 'முருகன் ஸ்டோர்ஸ் · Murugan Stores' : 'Murugan Stores'}
+            </span>
             <span className="header-shop-sub">
-              கோயம்புத்தூர் மளிகை · Coimbatore Provision Store
+              {isTa
+                ? 'கோயம்புத்தூர் மளிகை · Coimbatore Provision Store'
+                : 'Coimbatore Provision Store · கோயம்புத்தூர் மளிகை'}
             </span>
           </div>
 
           <div className="header-actions">
+            {/* One-tap English / Tamil toggle */}
+            <button
+              type="button"
+              className="btn btn-compact"
+              onClick={() =>
+                updateSettings({ language: isTa ? 'en' : 'ta' })
+              }
+              title="Switch website & voice language"
+            >
+              <span>{isTa ? 'EN · English' : 'தமிழ் · Tamil'}</span>
+            </button>
+
             <div className="model-chip-group" role="status">
               <span
                 className={`status-dot ${
@@ -184,7 +207,6 @@ export const Layout: React.FC = () => {
         </main>
       </div>
 
-      {/* Global voice confirmation, post-save WhatsApp receipt, and demo sample drawer */}
       <ConfirmationModal />
       <OutcomeReceiptModal />
       <SamplePhrasesDrawer />

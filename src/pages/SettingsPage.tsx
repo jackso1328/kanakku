@@ -11,32 +11,32 @@ const MODEL_OPTIONS: Array<{
   id: WhisperModelId;
   title: string;
   sizeNote: string;
-  descTa: string;
+  desc: string;
 }> = [
   {
     id: 'onnx-community/whisper-tiny',
     title: 'whisper-tiny',
     sizeNote: '~40 MB · Fastest',
-    descTa: 'வேகமான பதிவிறக்கம், குறைந்த நினைவகம்',
+    desc: 'Quickest download, lowest memory usage',
   },
   {
     id: 'onnx-community/whisper-base',
     title: 'whisper-base (Default)',
     sizeNote: '~75 MB · Balanced',
-    descTa: 'தமிழ் + ஆங்கிலம் சமநிலையான துல்லியம்',
+    desc: 'Balanced English + Tamil accuracy',
   },
   {
     id: 'onnx-community/whisper-small',
     title: 'whisper-small',
     sizeNote: '~240 MB · Higher accuracy',
-    descTa: 'சிறந்த தமிழ் உச்சரிப்பு துல்லியம்',
+    desc: 'Best mixed Tanglish & Tamil recognition',
   },
 ];
 
-const LANG_OPTIONS: Array<{ id: SpeechLanguage; ta: string; en: string }> = [
-  { id: 'ta', ta: 'தமிழ் (இயல்புநிலை)', en: 'Tamil (Default)' },
-  { id: 'en', ta: 'ஆங்கிலம்', en: 'English' },
-  { id: 'auto', ta: 'தானியங்கி', en: 'Auto detect' },
+const LANG_OPTIONS: Array<{ id: SpeechLanguage; primary: string; secondary: string }> = [
+  { id: 'en', primary: 'English (Default)', secondary: 'English UI + Speech' },
+  { id: 'ta', primary: 'Tamil · தமிழ்', secondary: 'தமிழ் UI + Speech' },
+  { id: 'auto', primary: 'Auto detect', secondary: 'English UI + Multilingual Speech' },
 ];
 
 function normalizeSpokenUpi(raw: string): string {
@@ -77,18 +77,18 @@ export const SettingsPage: React.FC = () => {
       const text = (await navigator.clipboard.readText()).trim();
       if (text && text.includes('@') && text.length <= 64) {
         await updateSettings({ upiId: text.replace(/\s+/g, '') });
-        showToast('UPI முகவரி சேமிக்கப்பட்டது ✓ · UPI ID saved from clipboard');
+        showToast('UPI ID saved from clipboard ✓');
       } else {
-        showToast('கிளிப்போர்டில் செல்லுபடியாகும் UPI ID இல்லை · Copy a valid name@bank UPI ID first');
+        showToast('Copy a valid name@bank UPI ID to clipboard first');
       }
     } catch {
-      showToast('கிளிப்போர்டு அனுமதி தேவை · Clipboard permission required');
+      showToast('Clipboard permission required');
     }
   };
 
   const handleSpeakUpi = async () => {
     if (modelStatus !== 'ready') {
-      showToast('முதலில் Whisper மாதிரியைப் பதிவிறக்கவும் · Download Whisper model first');
+      showToast('Download the Whisper model first');
       return;
     }
     setListeningUpi(true);
@@ -98,14 +98,14 @@ export const SettingsPage: React.FC = () => {
     const upi = normalizeSpokenUpi(spoken);
     if (upi) {
       await updateSettings({ upiId: upi });
-      showToast(`UPI சேமிக்கப்பட்டது: ${upi} ✓`);
+      showToast(`Saved UPI ID: ${upi} ✓`);
     }
   };
 
   const handleResetDemo = async () => {
     await seedDemoData();
     setConfirmReset(false);
-    showToast('மாதிரி தரவு மீட்டமைக்கப்பட்டது ✓ · Demo data restored');
+    showToast('Demo data restored ✓');
   };
 
   return (
@@ -113,11 +113,11 @@ export const SettingsPage: React.FC = () => {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 className="section-title-ta" style={{ fontSize: '1.35rem' }}>
-            அமைப்புகள்
-            <span className="section-title-en">Settings</span>
+            Settings
+            <span className="section-title-en">அமைப்புகள்</span>
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-            அனைத்து தரவும் உங்கள் தொலைபேசியின் உலாவியில் (IndexedDB) மட்டுமே உள்ளது · 100% on-device storage, zero servers.
+            All store records live 100% locally in your browser's IndexedDB — no backend servers or API keys.
           </p>
         </div>
         {statusToast && <span className="saved-pill">{statusToast}</span>}
@@ -127,8 +127,8 @@ export const SettingsPage: React.FC = () => {
       <section className="card">
         <div className="section-header">
           <h2 className="section-title-ta">
-            பேச்சு மொழி
-            <span className="section-title-en">Speech recognition language</span>
+            App & Speech Language
+            <span className="section-title-en">மொழி</span>
           </h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
@@ -139,8 +139,8 @@ export const SettingsPage: React.FC = () => {
               className={`pill-btn ${settings.language === opt.id ? 'active' : ''}`}
               onClick={() => updateSettings({ language: opt.id })}
             >
-              <div>{opt.ta}</div>
-              <div style={{ fontSize: '0.75rem', opacity: 0.85 }}>{opt.en}</div>
+              <div>{opt.primary}</div>
+              <div style={{ fontSize: '0.75rem', opacity: 0.85 }}>{opt.secondary}</div>
             </button>
           ))}
         </div>
@@ -150,8 +150,8 @@ export const SettingsPage: React.FC = () => {
       <section className="card">
         <div className="section-header">
           <h2 className="section-title-ta">
-            Whisper குரல் மாதிரி
-            <span className="section-title-en">On-device Whisper model (WebGPU / WASM)</span>
+            On-Device Whisper Model
+            <span className="section-title-en">WebGPU / WASM</span>
           </h2>
           <span className="badge badge-voice">
             {modelStatus === 'ready'
@@ -187,7 +187,7 @@ export const SettingsPage: React.FC = () => {
                 <div style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--accent)' }}>
                   {m.sizeNote}
                 </div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>{m.descTa}</div>
+                <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>{m.desc}</div>
               </button>
             );
           })}
@@ -205,19 +205,19 @@ export const SettingsPage: React.FC = () => {
               {modelStatus === 'downloading'
                 ? `Downloading ${downloadPercent}%...`
                 : modelStatus === 'ready'
-                  ? 'தயாராக உள்ளது ✓ · Model ready offline'
-                  : 'தேர்ந்தெடுத்த மாதிரியைப் பதிவிறக்கு · Download selected model'}
+                  ? 'Model ready offline ✓'
+                  : 'Download selected model'}
             </span>
           </button>
         </div>
       </section>
 
-      {/* 3. UPI ID FOR WHATSAPP PAYMENT LINKS (Zero-typing tap/paste/voice UI!) */}
+      {/* 3. UPI ID (Zero-typing tap/paste/voice UI) */}
       <section className="card">
         <div className="section-header">
           <h2 className="section-title-ta">
-            கடை UPI முகவரி
-            <span className="section-title-en">UPI ID for WhatsApp payment links (no typing)</span>
+            Store UPI ID
+            <span className="section-title-en">Included in WhatsApp payment links (no typing)</span>
           </h2>
         </div>
 
@@ -237,10 +237,10 @@ export const SettingsPage: React.FC = () => {
         >
           <div>
             <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
-              தற்போதைய UPI ID · Saved UPI ID
+              Saved UPI ID
             </div>
             <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>
-              {settings.upiId || 'இல்லை · Not set (WhatsApp message omits upi:// link)'}
+              {settings.upiId || 'Not set (WhatsApp draft omits upi:// link)'}
             </div>
           </div>
 
@@ -251,7 +251,7 @@ export const SettingsPage: React.FC = () => {
               onClick={() => updateSettings({ upiId: '' })}
             >
               <TrashIcon size={16} />
-              <span>நீக்கு · Clear</span>
+              <span>Clear</span>
             </button>
           )}
         </div>
@@ -263,7 +263,7 @@ export const SettingsPage: React.FC = () => {
             onClick={handlePasteUpiFromClipboard}
           >
             <CheckIcon size={18} />
-            <span>கிளிப்போர்டிலிருந்து ஒட்டு · Paste UPI from Clipboard</span>
+            <span>Paste UPI from Clipboard</span>
           </button>
 
           <button
@@ -273,9 +273,7 @@ export const SettingsPage: React.FC = () => {
           >
             <MicIcon size={18} />
             <span>
-              {listeningUpi
-                ? 'கேட்கிறது... (Speak UPI)'
-                : 'குரலில் சொல் · Speak UPI ID'}
+              {listeningUpi ? 'Listening...' : 'Speak UPI ID'}
             </span>
           </button>
 
@@ -284,10 +282,10 @@ export const SettingsPage: React.FC = () => {
             className="btn"
             onClick={() => {
               updateSettings({ upiId: 'muruganstores@okicici' });
-              showToast('மாதிரி UPI சேர்க்கப்பட்டது ✓ · Set muruganstores@okicici');
+              showToast('Set sample UPI: muruganstores@okicici ✓');
             }}
           >
-            <span>மாதிரி UPI · Use muruganstores@okicici</span>
+            <span>Use sample (muruganstores@okicici)</span>
           </button>
         </div>
       </section>
@@ -296,11 +294,10 @@ export const SettingsPage: React.FC = () => {
       <section className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div>
           <h2 className="section-title-ta">
-            தரவு ஏற்றுமதி & மீட்டமைப்பு
-            <span className="section-title-en">Export CSV & Reset demo data</span>
+            Export CSV & Reset Demo Data
           </h2>
           <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
-            Excel-க்கு ஏற்ற தமிழ் UTF-8 CSV கோப்பாக பதிவிறக்கவும் அல்லது 12 மாதிரி வாடிக்கையாளர்களை மீட்டமைக்கவும்.
+            Download an Excel-ready UTF-8 CSV of all customers and ledger entries, or restore the 12 seeded demo customers.
           </p>
         </div>
 
@@ -311,7 +308,7 @@ export const SettingsPage: React.FC = () => {
             onClick={() => exportLedgerCsv(customers, entries)}
           >
             <DownloadIcon size={18} />
-            <span>CSV பதிவிறக்கு · Export CSV</span>
+            <span>Export CSV</span>
           </button>
 
           {!confirmReset ? (
@@ -320,7 +317,7 @@ export const SettingsPage: React.FC = () => {
               className="btn"
               onClick={() => setConfirmReset(true)}
             >
-              <span>மாதிரி தரவை மீட்டமை · Reset demo data</span>
+              <span>Reset demo data</span>
             </button>
           ) : (
             <div style={{ display: 'flex', gap: 8 }}>
@@ -330,14 +327,14 @@ export const SettingsPage: React.FC = () => {
                 style={{ background: 'var(--overdue)', borderColor: 'var(--overdue)' }}
                 onClick={handleResetDemo}
               >
-                <span>ஆமா, மீட்டமை · Confirm reset</span>
+                <span>Confirm reset</span>
               </button>
               <button
                 type="button"
                 className="btn"
                 onClick={() => setConfirmReset(false)}
               >
-                <span>இல்ல · Cancel</span>
+                <span>Cancel</span>
               </button>
             </div>
           )}

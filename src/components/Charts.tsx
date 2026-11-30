@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useVoiceEngine } from '../context/VoiceEngineContext';
 import { formatINR } from '../lib/ledgerActions';
 import type { Customer, LedgerEntry } from '../types';
 
@@ -20,7 +21,6 @@ export const OutstandingAreaChart: React.FC<AreaChartProps> = ({
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999).getTime();
     const currentTotal = customers.reduce((sum, c) => sum + Math.max(0, c.balance), 0);
 
-    // Build 30 daily end-of-day snapshots (index 29 = today, index 0 = 29 days ago)
     const days: Array<{ label: string; ts: number; total: number }> = [];
     let running = currentTotal;
 
@@ -39,7 +39,6 @@ export const OutstandingAreaChart: React.FC<AreaChartProps> = ({
 
       days.unshift({ label, ts: dayStart, total: Math.max(0, Math.round(running)) });
 
-      // Undo transactions that occurred during [dayStart, dayEnd] to step backward one day
       while (entryPtr < sortedDesc.length && sortedDesc[entryPtr].createdAt >= dayStart) {
         const ev = sortedDesc[entryPtr];
         if (ev.createdAt <= dayEnd) {
@@ -182,7 +181,6 @@ export const OutstandingAreaChart: React.FC<AreaChartProps> = ({
           </g>
         )}
 
-        {/* Transparent hit columns for accessible tap/hover inspection */}
         {points.map((p, idx) => (
           <rect
             key={p.ts}
@@ -210,7 +208,10 @@ export const TopDebtorsBars: React.FC<TopDebtorsProps> = ({
   customers,
   onSelectCustomer,
 }) => {
+  const { settings } = useVoiceEngine();
+  const isTa = settings.language === 'ta';
   const now = Date.now();
+
   const top5 = useMemo(
     () =>
       [...customers]
@@ -223,7 +224,11 @@ export const TopDebtorsBars: React.FC<TopDebtorsProps> = ({
   const maxBal = Math.max(1, top5[0]?.balance || 1);
 
   if (top5.length === 0) {
-    return <p style={{ color: 'var(--ink-muted)', margin: 0 }}>நிலுவை கடன் இல்லை · No outstanding credit</p>;
+    return (
+      <p style={{ color: 'var(--ink-muted)', margin: 0 }}>
+        {isTa ? 'நிலுவை கடன் இல்லை · No outstanding credit' : 'No outstanding credit'}
+      </p>
+    );
   }
 
   return (
@@ -255,9 +260,9 @@ export const TopDebtorsBars: React.FC<TopDebtorsProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', gap: 8 }}>
               <span style={{ fontWeight: 600, fontSize: '0.94rem', color: 'var(--ink)' }}>
-                {c.nameTamil}{' '}
+                {isTa ? c.nameTamil : c.nameRoman}{' '}
                 <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', fontWeight: 500 }}>
-                  ({c.nameRoman})
+                  ({isTa ? c.nameRoman : c.nameTamil})
                 </span>
               </span>
               <span
@@ -298,6 +303,8 @@ interface AgeingBucketsProps {
 }
 
 export const AgeingBucketsBar: React.FC<AgeingBucketsProps> = ({ customers }) => {
+  const { settings } = useVoiceEngine();
+  const isTa = settings.language === 'ta';
   const now = Date.now();
 
   const buckets = useMemo(() => {
@@ -330,34 +337,31 @@ export const AgeingBucketsBar: React.FC<AgeingBucketsProps> = ({ customers }) =>
       items: [
         {
           key: '0-7',
-          labelTa: '0–7 நாட்கள்',
-          labelEn: '0–7 days',
+          title: isTa ? '0–7 நாட்கள்' : '0–7 days',
+          sub: isTa ? `${c0_7} customers` : `${c0_7} customers · 0–7 நாட்கள்`,
           amount: b0_7,
-          count: c0_7,
           color: '#2F6F5E',
           isOverdue: false,
         },
         {
           key: '8-30',
-          labelTa: '8–30 நாட்கள்',
-          labelEn: '8–30 days',
+          title: isTa ? '8–30 நாட்கள்' : '8–30 days',
+          sub: isTa ? `${c8_30} customers` : `${c8_30} customers · 8–30 நாட்கள்`,
           amount: b8_30,
-          count: c8_30,
           color: '#739B8F',
           isOverdue: false,
         },
         {
           key: '30+',
-          labelTa: '30+ நாட்கள் (தாமதம்)',
-          labelEn: '30+ days overdue',
+          title: isTa ? '30+ நாட்கள் (தாமதம்)' : '30+ days overdue',
+          sub: isTa ? `${c30Plus} overdue` : `${c30Plus} customers · தாமதம்`,
           amount: b30Plus,
-          count: c30Plus,
           color: '#B3412E',
           isOverdue: true,
         },
       ],
     };
-  }, [customers, now]);
+  }, [customers, now, isTa]);
 
   const totalWidth = 600;
   let offsetX = 0;
@@ -417,7 +421,7 @@ export const AgeingBucketsBar: React.FC<AgeingBucketsProps> = ({ customers }) =>
                   color: seg.isOverdue && seg.amount > 0 ? 'var(--overdue)' : 'var(--ink)',
                 }}
               >
-                {seg.labelTa}
+                {seg.title}
               </span>
             </div>
             <div
@@ -430,7 +434,7 @@ export const AgeingBucketsBar: React.FC<AgeingBucketsProps> = ({ customers }) =>
               {formatINR(seg.amount)}
             </div>
             <div style={{ fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
-              {seg.count} {seg.labelEn}
+              {seg.sub}
             </div>
           </div>
         ))}

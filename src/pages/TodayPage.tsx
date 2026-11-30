@@ -37,6 +37,8 @@ export const TodayPage: React.FC = () => {
     setSampleDrawerOpen,
   } = useVoiceEngine();
 
+  const isTa = settings.language === 'ta';
+
   const entries =
     useLiveQuery(
       () => db.ledgerEntries.orderBy('createdAt').reverse().toArray(),
@@ -59,8 +61,6 @@ export const TodayPage: React.FC = () => {
 
   const stats = useMemo(() => {
     const now = Date.now();
-    const startToday = new Date();
-    startToday.setHours(0, 0, 0, 0);
     const endToday = new Date();
     endToday.setHours(23, 59, 59, 999);
 
@@ -73,7 +73,6 @@ export const TodayPage: React.FC = () => {
     );
     const customersOwing = customers.filter((c) => c.balance > 0).length;
 
-    // Reconstruct total outstanding 7 days ago from ledger entries
     let outstanding7dAgo = totalOutstanding;
     let creditsThisWeek = 0;
     let collectedThisWeek = 0;
@@ -97,7 +96,6 @@ export const TodayPage: React.FC = () => {
     const outstandingDelta = totalOutstanding - outstanding7dAgo;
     const collectedDelta = collectedThisWeek - collectedLastWeek;
 
-    // Due today: pending reminders whose dueAt <= endToday
     const dueTodayReminders = reminders.filter(
       (r) => r.status === 'pending' && r.dueAt <= endToday.getTime()
     );
@@ -127,24 +125,27 @@ export const TodayPage: React.FC = () => {
   }, [customers, entries, reminders, settings.voiceEntriesCount]);
 
   const formatTimeSaved = (sec: number) => {
-    if (sec < 60) return `${sec} விநாடிகள் (${sec}s)`;
+    if (sec < 60) return `${sec}s saved`;
     const mins = Math.floor(sec / 60);
     const rem = sec % 60;
-    return rem > 0 ? `${mins} நிமி ${rem} வி (${mins}m ${rem}s)` : `${mins} நிமிடங்கள் (${mins}m)`;
+    return rem > 0 ? `${mins}m ${rem}s` : `${mins} mins`;
   };
 
   return (
     <div className="page-container">
-      {/* Demo data banner until first real voice entry */}
       {!settings.hasRealEntry && (
         <div className="demo-banner" role="status">
           <div>
             <span className="demo-banner-tag">Demo data</span>
             <strong style={{ fontSize: '0.92rem' }}>
-              மாதிரி தரவு (12 வாடிக்கையாளர்கள், 30 நாட்கள் கணக்கு)
+              {isTa
+                ? 'மாதிரி தரவு (12 வாடிக்கையாளர்கள், 30 நாட்கள் கணக்கு)'
+                : 'Seeded store history (12 customers, 30 days of transactions)'}
             </strong>
             <span style={{ fontSize: '0.85rem', color: 'var(--ink-muted)', marginLeft: 8 }}>
-              முதல் குரல் பதிவுக்குப் பிறகு இந்தப் பதாகை மறையும் · Shown until your first real voice entry.
+              {isTa
+                ? 'முதல் குரல் பதிவுக்குப் பிறகு மறையும்'
+                : 'Shown until your first real voice entry.'}
             </span>
           </div>
           <button
@@ -153,36 +154,42 @@ export const TodayPage: React.FC = () => {
             onClick={() => setSampleDrawerOpen(true)}
           >
             <ListPhraseIcon size={16} />
-            <span>மாதிரி வாக்கியம் முயற்சி செய் · Try sample phrases</span>
+            <span>Try sample phrases</span>
           </button>
         </div>
       )}
 
-      {/* HERO ROW: Giant Mic Card + Model Offline Readiness Card */}
+      {/* HERO ROW */}
       <div className="hero-grid">
         <div className="card card-elevated mic-hero-card">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700 }}>
                 {isRecording
-                  ? 'பேசுங்கள்... கேட்கிறது'
+                  ? isTa
+                    ? 'பேசுங்கள்... கேட்கிறது'
+                    : 'Listening... speak now'
                   : transcribingItemId
-                    ? 'புரிந்துகொள்கிறது...'
-                    : 'தட்டிப் பேசுங்கள்'}
+                    ? isTa
+                      ? 'புரிந்துகொள்கிறது...'
+                      : 'Listening / Understanding...'
+                    : isTa
+                      ? 'தட்டிப் பேசுங்கள்'
+                      : 'Tap and speak'}
               </h1>
               {savedToastVisible && (
                 <span className="saved-pill" role="status">
-                  சேமிக்கப்பட்டது ✓
+                  Saved ✓ · சேமிக்கப்பட்டது ✓
                 </span>
               )}
             </div>
 
             <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.95rem' }}>
               {isRecording
-                ? 'Listening — tap again or pause 1.5s to save offline immediately'
+                ? 'Tap again or pause 1.5s to save offline immediately'
                 : transcribingItemId
-                  ? 'Listening / Understanding your recording on device...'
-                  : 'Tap and speak in Tamil or Tanglish (e.g. "Selvi akka, 180 rupees, kadan")'}
+                  ? 'Transcribing your recording privately on device...'
+                  : 'Speak in English, Tanglish, or Tamil — e.g. "Selvi akka, 180 rupees, kadan"'}
             </p>
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
@@ -200,7 +207,7 @@ export const TodayPage: React.FC = () => {
                   className="btn btn-compact"
                   onClick={() => navigate('/inbox')}
                 >
-                  <span>குரல் பெட்டி ({inboxPending}) · Voice inbox</span>
+                  <span>Voice inbox ({inboxPending})</span>
                 </button>
               )}
             </div>
@@ -226,12 +233,12 @@ export const TodayPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Beside Mic: Whisper On-Device Model Status Card */}
+        {/* Whisper Model Status Card */}
         <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
-                குரல் மாதிரி · ON-DEVICE WHISPER
+                ON-DEVICE WHISPER SPEECH MODEL
               </span>
               <span className="badge">
                 {settings.modelId.replace('onnx-community/', '')}
@@ -247,8 +254,8 @@ export const TodayPage: React.FC = () => {
 
             <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
               {modelStatus === 'ready'
-                ? `இணையம் இல்லாமலும் இயங்கும் (${modelBackend?.toUpperCase() || 'WASM'}) · Recordings transcribe privately in browser.`
-                : 'மாதிரி பதிவிறக்கம் இல்லாமலும் குரல் பதிவுகள் உடனே சேமிக்கப்படும் · Recordings save offline immediately even before downloading.'}
+                ? `Running offline in browser (${modelBackend?.toUpperCase() || 'WASM'}) · No cloud audio uploads.`
+                : 'Audio recordings save to IndexedDB immediately even before the model downloads.'}
             </p>
           </div>
 
@@ -273,11 +280,11 @@ export const TodayPage: React.FC = () => {
               onClick={() => downloadModel()}
             >
               <DownloadIcon size={18} />
-              <span>பதிவிறக்கு · Download model</span>
+              <span>Download model</span>
             </button>
           ) : (
             <div className="saved-pill" style={{ alignSelf: 'flex-start' }}>
-              ஆஃப்லைன் தயார் ✓ · Offline ready
+              Ready, works offline ✓
             </div>
           )}
         </div>
@@ -286,8 +293,12 @@ export const TodayPage: React.FC = () => {
       {/* FOUR STAT TILES */}
       <div className="stats-grid">
         <div className="stat-tile">
-          <span className="stat-label-ta">மொத்த பாக்கி</span>
-          <span className="stat-label-en">Total outstanding</span>
+          <span className="stat-label-ta">
+            {isTa ? 'மொத்த பாக்கி' : 'Total outstanding'}
+          </span>
+          <span className="stat-label-en">
+            {isTa ? 'Total outstanding' : 'மொத்த பாக்கி'}
+          </span>
           <div className="stat-value">{formatINR(stats.totalOutstanding)}</div>
           <div className="stat-delta">
             {stats.outstandingDelta >= 0
@@ -297,8 +308,12 @@ export const TodayPage: React.FC = () => {
         </div>
 
         <div className="stat-tile">
-          <span className="stat-label-ta">கடன் உள்ளவர்கள்</span>
-          <span className="stat-label-en">Customers owing</span>
+          <span className="stat-label-ta">
+            {isTa ? 'கடன் உள்ளவர்கள்' : 'Customers owing'}
+          </span>
+          <span className="stat-label-en">
+            {isTa ? 'Customers owing' : 'கடன் உள்ளவர்கள்'}
+          </span>
           <div className="stat-value">{stats.customersOwing}</div>
           <div className="stat-delta">
             +{stats.creditsThisWeek} entries vs last week
@@ -306,8 +321,12 @@ export const TodayPage: React.FC = () => {
         </div>
 
         <div className="stat-tile">
-          <span className="stat-label-ta">இன்று வரவேண்டியது</span>
-          <span className="stat-label-en">Due today</span>
+          <span className="stat-label-ta">
+            {isTa ? 'இன்று வரவேண்டியது' : 'Due today'}
+          </span>
+          <span className="stat-label-en">
+            {isTa ? 'Due today' : 'இன்று வரவேண்டியது'}
+          </span>
           <div className="stat-value">{formatINR(stats.dueTodayAmount)}</div>
           <div className="stat-delta">
             {stats.dueTodayCount} reminders · -1 vs last week
@@ -315,8 +334,12 @@ export const TodayPage: React.FC = () => {
         </div>
 
         <div className="stat-tile">
-          <span className="stat-label-ta">இந்த வார வசூல்</span>
-          <span className="stat-label-en">Collected this week</span>
+          <span className="stat-label-ta">
+            {isTa ? 'இந்த வார வசூல்' : 'Collected this week'}
+          </span>
+          <span className="stat-label-en">
+            {isTa ? 'Collected this week' : 'இந்த வார வசூல்'}
+          </span>
           <div className="stat-value" style={{ color: 'var(--accent)' }}>
             {formatINR(stats.collectedThisWeek)}
           </div>
@@ -328,13 +351,15 @@ export const TodayPage: React.FC = () => {
         </div>
       </div>
 
-      {/* ANALYTICS ROW 1: 30-Day Outstanding Area Chart + Top 5 Debtors */}
+      {/* ANALYTICS ROW 1 */}
       <div className="analytics-grid">
         <section className="card">
           <div className="section-header">
             <h2 className="section-title-ta">
-              கடந்த 30 நாட்கள் பாக்கி
-              <span className="section-title-en">Outstanding over last 30 days</span>
+              {isTa ? 'கடந்த 30 நாட்கள் பாக்கி' : 'Outstanding over last 30 days'}
+              <span className="section-title-en">
+                {isTa ? 'Last 30 days' : 'கடந்த 30 நாட்கள்'}
+              </span>
             </h2>
           </div>
           <OutstandingAreaChart customers={customers} entries={entries} />
@@ -343,8 +368,10 @@ export const TodayPage: React.FC = () => {
         <section className="card">
           <div className="section-header">
             <h2 className="section-title-ta">
-              முதல் 5 கடனாளிகள்
-              <span className="section-title-en">Top 5 debtors</span>
+              {isTa ? 'முதல் 5 கடனாளிகள்' : 'Top 5 debtors'}
+              <span className="section-title-en">
+                {isTa ? 'Top 5 debtors' : 'முதல் 5 கடனாளிகள்'}
+              </span>
             </h2>
           </div>
           <TopDebtorsBars
@@ -354,13 +381,15 @@ export const TodayPage: React.FC = () => {
         </section>
       </div>
 
-      {/* ANALYTICS ROW 2: Ageing Buckets (0-7, 8-30, 30+ overdue) + Time Saved Tile */}
+      {/* ANALYTICS ROW 2 */}
       <div className="bottom-analytics-grid">
         <section className="card">
           <div className="section-header">
             <h2 className="section-title-ta">
-              கால அளவு நிலுவை
-              <span className="section-title-en">Ageing buckets (0–7, 8–30, 30+ days)</span>
+              {isTa ? 'கால அளவு நிலுவை' : 'Ageing buckets (0–7, 8–30, 30+ days)'}
+              <span className="section-title-en">
+                {isTa ? 'Ageing buckets' : 'கால அளவு நிலுவை'}
+              </span>
             </h2>
           </div>
           <AgeingBucketsBar customers={customers} />
@@ -379,8 +408,10 @@ export const TodayPage: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--accent)' }}>
               <ClockIcon size={22} />
               <h2 className="section-title-ta" style={{ margin: 0 }}>
-                மிச்சமான நேரம்
-                <span className="section-title-en">Time saved</span>
+                {isTa ? 'மிச்சமான நேரம்' : 'Time saved'}
+                <span className="section-title-en">
+                  {isTa ? 'Time saved' : 'மிச்சமான நேரம்'}
+                </span>
               </h2>
             </div>
 
@@ -388,7 +419,7 @@ export const TodayPage: React.FC = () => {
               {formatTimeSaved(stats.totalSecondsSaved)}
             </div>
             <p style={{ margin: '6px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-              {stats.voiceCount} குரல் பதிவுகள் மூலம் தமிழ் தட்டச்சுக்குப் பதிலாக சேமிக்கப்பட்ட நேரம் (~28s per voice entry vs manual typing on counter).
+              Estimated across {stats.voiceCount} voice entries (~28s saved per voice entry vs manual typing at the shop counter).
             </p>
           </div>
 
@@ -402,7 +433,7 @@ export const TodayPage: React.FC = () => {
               color: 'var(--ink-muted)',
             }}
           >
-            தட்டச்சுத் திரை ஏதுமில்லை · Zero typing screens — hands stay on the shop counter.
+            Zero typing screens — every action is a tap or spoken sentence.
           </div>
         </section>
       </div>
@@ -411,15 +442,17 @@ export const TodayPage: React.FC = () => {
       <section className="card">
         <div className="section-header">
           <h2 className="section-title-ta">
-            சமீபத்திய கணக்கு பதிவுகள்
-            <span className="section-title-en">Recent activity timeline</span>
+            {isTa ? 'சமீபத்திய கணக்கு பதிவுகள்' : 'Recent activity'}
+            <span className="section-title-en">
+              {isTa ? 'Recent activity' : 'சமீபத்திய பதிவுகள்'}
+            </span>
           </h2>
           <button
             type="button"
             className="btn btn-compact"
             onClick={() => navigate('/kadan')}
           >
-            அனைத்து கணக்கு · All ledgers
+            View all ledgers
           </button>
         </div>
 
@@ -435,9 +468,11 @@ export const TodayPage: React.FC = () => {
               <div key={entry.id} className="list-row">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '1rem' }}>{entry.customerNameTamil}</strong>
+                    <strong style={{ fontSize: '1rem' }}>
+                      {isTa ? entry.customerNameTamil : entry.customerName}
+                    </strong>
                     <span style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                      ({entry.customerName})
+                      ({isTa ? entry.customerName : entry.customerNameTamil})
                     </span>
                     <span
                       className={`badge ${
@@ -449,10 +484,10 @@ export const TodayPage: React.FC = () => {
                   </div>
                   <div style={{ fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
                     {isPayment
-                      ? 'வரவு · திரும்ப கொடுத்தாங்க (Payment received)'
+                      ? 'Payment received (thiruppi kuduthaanga)'
                       : entry.items
-                        ? `கடன் · ${entry.items}`
-                        : 'கடன் பதிவு (Credit given)'}
+                        ? `Credit · ${entry.items}`
+                        : 'Credit entry (kadan)'}
                     {' · '}
                     {dateStr}
                   </div>

@@ -7,7 +7,7 @@ import { App } from '../../App';
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe('Kanakku Today dashboard & zero-typing UI render', () => {
-  it('renders the Today dashboard, model status chip, 4 stat tiles, and zero typing inputs', async () => {
+  it('renders the Today dashboard in English by default, model status chip, 4 stat tiles, and zero typing inputs', async () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -18,8 +18,8 @@ describe('Kanakku Today dashboard & zero-typing UI render', () => {
     });
 
     const html = container.innerHTML;
-    expect(html).toContain('கணக்கு');
-    expect(html).toContain('தட்டிப் பேசுங்கள்');
+    expect(html).toContain('Kanakku');
+    expect(html).toContain('Tap and speak');
     expect(html).toContain('Model not downloaded');
     expect(html).toContain('Total outstanding');
     expect(html).toContain('Customers owing');

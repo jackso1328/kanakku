@@ -33,13 +33,14 @@ const AudioReplayButton: React.FC<{ blob: Blob }> = ({ blob }) => {
   return (
     <button type="button" className="btn btn-compact" onClick={handlePlay}>
       <PlayIcon size={16} />
-      <span>குரல் கேள் · Play audio</span>
+      <span>Play audio</span>
     </button>
   );
 };
 
 export const VoiceInboxPage: React.FC = () => {
   const {
+    settings,
     modelStatus,
     downloadPercent,
     isRecording,
@@ -51,6 +52,8 @@ export const VoiceInboxPage: React.FC = () => {
     setSampleDrawerOpen,
   } = useVoiceEngine();
 
+  const isTa = settings.language === 'ta';
+
   const items =
     useLiveQuery(
       () => db.voiceInbox.orderBy('createdAt').reverse().toArray(),
@@ -61,13 +64,13 @@ export const VoiceInboxPage: React.FC = () => {
   const statusLabel = (item: VoiceInboxItem) => {
     switch (item.status) {
       case 'pending':
-        return 'காத்திருக்கிறது · Pending Whisper model';
+        return 'Pending Whisper model';
       case 'transcribing':
-        return 'கேட்கிறது / புரிந்துகொள்கிறது · Listening / Understanding...';
+        return 'Listening / Understanding...';
       case 'awaiting_confirmation':
-        return 'உறுதிப்படுத்தல் தேவை · Awaiting confirmation';
+        return 'Awaiting confirmation';
       case 'unclear':
-        return item.errorReason || 'மறுபடியும் சொல்லுங்க · Audio unclear';
+        return item.errorReason || 'Audio unclear — please retry';
       default:
         return item.status;
     }
@@ -78,11 +81,13 @@ export const VoiceInboxPage: React.FC = () => {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div>
           <h1 className="section-title-ta" style={{ fontSize: '1.35rem' }}>
-            குரல் பெட்டி
-            <span className="section-title-en">Voice inbox</span>
+            {isTa ? 'குரல் பெட்டி' : 'Voice inbox'}
+            <span className="section-title-en">
+              {isTa ? 'Voice inbox' : 'குரல் பெட்டி'}
+            </span>
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-            ஆஃப்லைன் குரல் பதிவுகள் உறுதிப்படுத்தப்படும் வரை இங்கே பாதுகாப்பாக இருக்கும் · Original audio is kept safely until confirmed.
+            Offline audio recordings are kept safely in IndexedDB until confirmed.
           </p>
         </div>
 
@@ -93,7 +98,7 @@ export const VoiceInboxPage: React.FC = () => {
             onClick={() => toggleMainRecording()}
           >
             <MicIcon size={20} />
-            <span>{isRecording ? 'நிறுத்து · Stop' : 'புதிய குரல் பதிவு · Record'}</span>
+            <span>{isRecording ? 'Stop recording' : 'New recording'}</span>
           </button>
           <button
             type="button"
@@ -101,7 +106,7 @@ export const VoiceInboxPage: React.FC = () => {
             onClick={() => setSampleDrawerOpen(true)}
           >
             <ListPhraseIcon size={18} />
-            <span>மாதிரி வாக்கியம் · Sample phrases</span>
+            <span>Sample phrases</span>
           </button>
         </div>
       </div>
@@ -109,9 +114,9 @@ export const VoiceInboxPage: React.FC = () => {
       {modelStatus !== 'ready' && items.some((i) => i.status === 'pending') && (
         <div className="demo-banner">
           <div>
-            <strong>குரல் பதிவுகள் சேமிக்கப்பட்டுள்ளன ✓</strong>{' '}
+            <strong>Recordings saved offline ✓</strong>{' '}
             <span style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
-              உரையாக மாற்ற Whisper மாதிரியைப் பதிவிறக்கவும் · Download Whisper once to transcribe queued offline audio.
+              Download the Whisper model once to transcribe queued offline audio.
             </span>
           </div>
           {modelStatus === 'downloading' ? (
@@ -128,10 +133,10 @@ export const VoiceInboxPage: React.FC = () => {
       {items.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '44px 20px' }}>
           <p style={{ fontSize: '1.1rem', fontWeight: 600, margin: '0 0 6px' }}>
-            நிலுவையில் குரல் பதிவுகள் இல்லை
+            No pending recordings in your Voice Inbox
           </p>
           <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-            No pending recordings or unconfirmed actions in your Voice Inbox.
+            Tap "New recording" or try a sample phrase to preview the confirmation flow.
           </p>
         </div>
       ) : (
@@ -166,11 +171,11 @@ export const VoiceInboxPage: React.FC = () => {
 
                 {item.proposedAction && (
                   <div style={{ fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
-                    பரிந்துரை · Proposed:{' '}
+                    Proposed:{' '}
                     <strong>
-                      {item.proposedAction.matchedCustomer?.nameTamil ||
-                        item.proposedAction.spokenCustomerName ||
-                        'வாடிக்கையாளர்'}
+                      {item.proposedAction.spokenCustomerName ||
+                        item.proposedAction.matchedCustomer?.nameRoman ||
+                        'Customer'}
                     </strong>
                     {item.proposedAction.amount
                       ? ` · ${formatINR(item.proposedAction.amount)}`
@@ -190,7 +195,7 @@ export const VoiceInboxPage: React.FC = () => {
                     onClick={() => openConfirmForItem(item)}
                   >
                     <CheckIcon size={18} />
-                    <span>உறுதிப்படுத்து · Confirm</span>
+                    <span>Confirm</span>
                   </button>
                 )}
 
@@ -200,7 +205,7 @@ export const VoiceInboxPage: React.FC = () => {
                     className="btn btn-soft"
                     onClick={() => retryTranscribeItem(item.id)}
                   >
-                    <span>மீண்டும் முயற்சி · Transcribe</span>
+                    <span>Transcribe</span>
                   </button>
                 )}
 

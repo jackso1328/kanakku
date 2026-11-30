@@ -10,6 +10,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const RemindersPage: React.FC = () => {
   const { settings, customers } = useVoiceEngine();
+  const isTa = settings.language === 'ta';
+
   const [notifStatus, setNotifStatus] = useState<string>(
     typeof window !== 'undefined' && 'Notification' in window
       ? Notification.permission
@@ -57,18 +59,20 @@ export const RemindersPage: React.FC = () => {
       >
         <div>
           <h1 className="section-title-ta" style={{ fontSize: '1.35rem' }}>
-            நினைவூட்டல்கள்
-            <span className="section-title-en">Reminders ({pendingReminders.length} open)</span>
+            {isTa ? 'நினைவூட்டல்கள்' : `Reminders (${pendingReminders.length} open)`}
+            <span className="section-title-en">
+              {isTa ? `Reminders (${pendingReminders.length})` : 'நினைவூட்டல்'}
+            </span>
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-            உள்ளூர் அறிவிப்புகள் மற்றும் முன்வரைவு வாட்ஸ்அப் செய்திகள் (தானாக அனுப்பப்படாது) · Local reminders & prefilled WhatsApp links.
+            Local notifications and prefilled WhatsApp links (never auto-sent).
           </p>
         </div>
 
         {notifStatus !== 'granted' && notifStatus !== 'unsupported' && (
           <button type="button" className="btn btn-soft" onClick={enableNotifications}>
             <BellIcon size={18} />
-            <span>அறிவிப்பு அனுமதி · Enable local notifications</span>
+            <span>Enable local notifications</span>
           </button>
         )}
       </div>
@@ -76,7 +80,7 @@ export const RemindersPage: React.FC = () => {
       {pendingReminders.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '40px 20px' }}>
           <p style={{ fontSize: '1.08rem', fontWeight: 600, margin: '0 0 6px' }}>
-            நிலுவையில் நினைவூட்டல்கள் இல்லை
+            No pending reminders
           </p>
           <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
             Say e.g. "Ramesh-ku 500 udhaar, naalaikku reminder" to schedule one by voice.
@@ -112,15 +116,17 @@ export const RemindersPage: React.FC = () => {
               <div key={rem.id} className="customer-card-row">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <strong style={{ fontSize: '1.08rem' }}>{rem.customerNameTamil}</strong>
+                    <strong style={{ fontSize: '1.08rem' }}>
+                      {isTa ? rem.customerNameTamil : rem.customerName}
+                    </strong>
                     <span style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-                      ({rem.customerName})
+                      ({isTa ? rem.customerName : rem.customerNameTamil})
                     </span>
                     {isOverdue && (
-                      <span className="badge badge-overdue">தாமதம் · Overdue ({dueStr})</span>
+                      <span className="badge badge-overdue">Overdue ({dueStr})</span>
                     )}
                     {isToday && (
-                      <span className="badge badge-voice">இன்று · Due today</span>
+                      <span className="badge badge-voice">Due today</span>
                     )}
                     {!isOverdue && !isToday && (
                       <span className="badge">{dueStr}</span>
@@ -141,7 +147,7 @@ export const RemindersPage: React.FC = () => {
                       className="btn btn-soft"
                     >
                       <MessageIcon size={18} />
-                      <span>வாட்ஸ்அப் · WhatsApp</span>
+                      <span>WhatsApp</span>
                     </a>
                   )}
 
@@ -150,7 +156,7 @@ export const RemindersPage: React.FC = () => {
                     className="btn"
                     onClick={() => snoozeTomorrow(rem.id)}
                   >
-                    <span>நாளைக்கு · Tomorrow</span>
+                    <span>Snooze tomorrow</span>
                   </button>
 
                   <button
@@ -159,7 +165,7 @@ export const RemindersPage: React.FC = () => {
                     onClick={() => markDone(rem.id)}
                   >
                     <CheckIcon size={18} />
-                    <span>முடிந்தது · Done</span>
+                    <span>Mark done</span>
                   </button>
                 </div>
               </div>
@@ -171,16 +177,15 @@ export const RemindersPage: React.FC = () => {
       {completedReminders.length > 0 && (
         <section className="card">
           <h2 className="section-title-ta" style={{ marginBottom: 10 }}>
-            முடிந்த நினைவூட்டல்கள்
-            <span className="section-title-en">Completed ({completedReminders.length})</span>
+            Completed ({completedReminders.length})
           </h2>
           <div className="list-stack">
             {completedReminders.slice(0, 6).map((r) => (
               <div key={r.id} className="list-row">
                 <span>
-                  {r.customerNameTamil} ({r.customerName})
+                  {r.customerName} ({r.customerNameTamil})
                 </span>
-                <span className="badge">முடிந்தது ✓</span>
+                <span className="badge">Done ✓</span>
               </div>
             ))}
           </div>

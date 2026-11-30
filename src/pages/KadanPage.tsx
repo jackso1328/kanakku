@@ -23,6 +23,8 @@ export const KadanPage: React.FC = () => {
   const [filter, setFilter] = useState<FilterMode>('all');
   const [reminderToast, setReminderToast] = useState<string | null>(null);
 
+  const isTa = settings.language === 'ta';
+
   const selectedCustomerId = searchParams.get('customer');
   const selectedCustomer = customers.find((c) => c.id === selectedCustomerId) || null;
 
@@ -65,14 +67,14 @@ export const KadanPage: React.FC = () => {
       customerNameTamil: cust.nameTamil,
       amount: cust.balance > 0 ? cust.balance : undefined,
       dueAt: tomorrowNine.getTime(),
-      note: `${cust.nameTamil} — பாக்கி நினைவூட்டல்`,
+      note: `${cust.nameRoman} — Credit balance reminder`,
       status: 'pending',
       source: 'voice',
       createdAt: Date.now(),
       isSeed: false,
     });
 
-    setReminderToast(`${cust.nameTamil} — நாளை காலை நினைவூட்டல் சேர்க்கப்பட்டது ✓`);
+    setReminderToast(`${cust.nameRoman} — Reminder scheduled for tomorrow ✓`);
     window.setTimeout(() => setReminderToast(null), 2800);
   };
 
@@ -82,39 +84,40 @@ export const KadanPage: React.FC = () => {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
           <div>
             <h1 className="section-title-ta" style={{ fontSize: '1.35rem' }}>
-              கடன் கணக்குப் பட்டியல்
-              <span className="section-title-en">Kadan · Customers ({customers.length})</span>
+              {isTa ? 'கடன் கணக்குப் பட்டியல்' : `Customers · Kadan (${customers.length})`}
+              <span className="section-title-en">
+                {isTa ? `Customers (${customers.length})` : 'கடன் கணக்கு'}
+              </span>
             </h1>
             <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-              தட்டச்சு இல்லாமல் ஒரு தட்டில் கணக்கு, நினைவூட்டல், மற்றும் வாட்ஸ்அப் செய்தி · Tap any customer for full ledger.
+              One-tap customer ledgers, reminders, and prefilled WhatsApp balance links — zero typing.
             </p>
           </div>
 
           {reminderToast && <span className="saved-pill">{reminderToast}</span>}
         </div>
 
-        {/* Zero-typing filter pills */}
         <div className="filter-pills" role="tablist" aria-label="Filter customers">
           <button
             type="button"
             className={`pill-btn ${filter === 'all' ? 'active' : ''}`}
             onClick={() => setFilter('all')}
           >
-            அனைவரும் · All ({customers.length})
+            All ({customers.length})
           </button>
           <button
             type="button"
             className={`pill-btn ${filter === 'owing' ? 'active' : ''}`}
             onClick={() => setFilter('owing')}
           >
-            பாக்கி உள்ளவர்கள் · Owes ({customers.filter((c) => c.balance > 0).length})
+            Owes ({customers.filter((c) => c.balance > 0).length})
           </button>
           <button
             type="button"
             className={`pill-btn ${filter === 'overdue' ? 'overdue-active' : ''}`}
             onClick={() => setFilter('overdue')}
           >
-            30+ நாள் தாமதம் · Overdue (
+            30+ days overdue (
             {
               customers.filter(
                 (c) =>
@@ -130,12 +133,11 @@ export const KadanPage: React.FC = () => {
             className={`pill-btn ${filter === 'settled' ? 'active' : ''}`}
             onClick={() => setFilter('settled')}
           >
-            தீர்ந்தது · Settled ({customers.filter((c) => c.balance <= 0).length})
+            Settled ({customers.filter((c) => c.balance <= 0).length})
           </button>
         </div>
       </div>
 
-      {/* Customer rows */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {filteredCustomers.map((cust) => {
           const ageDays = cust.oldestUnpaidAt
@@ -147,7 +149,7 @@ export const KadanPage: React.FC = () => {
                 day: 'numeric',
                 month: 'short',
               })
-            : 'இல்லை · None yet';
+            : 'None yet';
 
           const wa =
             cust.balance > 0
@@ -164,16 +166,18 @@ export const KadanPage: React.FC = () => {
             <div key={cust.id} className="customer-card-row">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 210 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                  <strong style={{ fontSize: '1.08rem' }}>{cust.nameTamil}</strong>
+                  <strong style={{ fontSize: '1.08rem' }}>
+                    {isTa ? cust.nameTamil : cust.nameRoman}
+                  </strong>
                   <span style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-                    ({cust.nameRoman})
+                    ({isTa ? cust.nameRoman : cust.nameTamil})
                   </span>
                   {isOverdue && (
                     <span className="badge badge-overdue">{ageDays}d overdue</span>
                   )}
                 </div>
                 <div style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-                  கடைசி வரவு · Last payment: {lastPaidLabel}
+                  Last payment: {lastPaidLabel}
                 </div>
               </div>
 
@@ -202,7 +206,7 @@ export const KadanPage: React.FC = () => {
                     title="One-tap tomorrow reminder"
                   >
                     <BellIcon size={18} />
-                    <span>நினைவூட்டு · Remind</span>
+                    <span>Remind</span>
                   </button>
                 )}
 
@@ -215,7 +219,7 @@ export const KadanPage: React.FC = () => {
                     title="Prefilled WhatsApp message"
                   >
                     <MessageIcon size={18} />
-                    <span>வாட்ஸ்அப்</span>
+                    <span>WhatsApp</span>
                   </a>
                 )}
 
@@ -224,7 +228,7 @@ export const KadanPage: React.FC = () => {
                   className="btn btn-primary"
                   onClick={() => setSearchParams({ customer: cust.id })}
                 >
-                  <span>கணக்கு · Ledger</span>
+                  <span>Ledger</span>
                 </button>
               </div>
             </div>
@@ -232,7 +236,6 @@ export const KadanPage: React.FC = () => {
         })}
       </div>
 
-      {/* CUSTOMER LEDGER DRAWER */}
       {selectedCustomer && (
         <div
           className="drawer-backdrop"
@@ -245,10 +248,10 @@ export const KadanPage: React.FC = () => {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: '1.35rem' }}>
-                  {selectedCustomer.nameTamil}
+                  {isTa ? selectedCustomer.nameTamil : selectedCustomer.nameRoman}
                 </h2>
                 <div style={{ fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-                  {selectedCustomer.nameRoman}
+                  {isTa ? selectedCustomer.nameRoman : selectedCustomer.nameTamil}
                 </div>
               </div>
               <button
@@ -274,7 +277,7 @@ export const KadanPage: React.FC = () => {
             >
               <div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-                  மொத்த நிலுவை · Current balance
+                  Current balance
                 </div>
                 <div style={{ fontSize: '1.65rem', fontWeight: 700 }}>
                   {formatINR(selectedCustomer.balance)}
@@ -287,7 +290,7 @@ export const KadanPage: React.FC = () => {
                 onClick={() => toggleMainRecording(selectedCustomer)}
               >
                 <MicIcon size={20} />
-                <span>{isRecording ? 'நிறுத்து' : 'குரல் பதிவு · Speak'}</span>
+                <span>{isRecording ? 'Stop' : 'Speak entry'}</span>
               </button>
             </div>
 
@@ -299,7 +302,7 @@ export const KadanPage: React.FC = () => {
                   onClick={() => scheduleOneTapReminder(selectedCustomer)}
                 >
                   <BellIcon size={18} />
-                  <span>நாளை நினைவூட்டு</span>
+                  <span>Remind tomorrow</span>
                 </button>
                 <a
                   href={
@@ -316,14 +319,14 @@ export const KadanPage: React.FC = () => {
                   className="btn"
                 >
                   <MessageIcon size={18} />
-                  <span>வாட்ஸ்அப் அனுப்பு</span>
+                  <span>WhatsApp draft</span>
                 </a>
               </div>
             )}
 
             <div>
               <h3 style={{ fontSize: '1rem', margin: '4px 0 10px' }}>
-                கணக்கு வரலாறு · Ledger history ({customerEntries.length})
+                Ledger history ({customerEntries.length})
               </h3>
               <div className="list-stack">
                 {customerEntries.map((ev) => (
@@ -331,8 +334,8 @@ export const KadanPage: React.FC = () => {
                     <div>
                       <div style={{ fontWeight: 600, fontSize: '0.94rem' }}>
                         {ev.type === 'payment'
-                          ? 'வரவு · Payment received'
-                          : ev.items || 'கடன் பதிவு · Credit'}
+                          ? 'Payment received'
+                          : ev.items || 'Credit given'}
                       </div>
                       <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
                         {new Date(ev.createdAt).toLocaleDateString('en-IN', {
