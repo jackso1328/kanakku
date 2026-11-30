@@ -1,0 +1,9 @@
+node_modules
+dist
+dist-ssr
+*.local
+.env
+public/models/*
+!public/models/.gitkeep
+coverage
+.DS_Store
