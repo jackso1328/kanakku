@@ -273,7 +273,7 @@ export const VoiceEngineProvider: React.FC<{ children: React.ReactNode }> = ({
                 status: 'unclear',
                 errorReason: 'சத்தம் கேட்கவில்லை · Audio was silent or unclear',
               });
-              await speakAloud('Sorry, marubadiyum sollunga');
+              await speakAloud('Sorry, marubadiyum sollunga', settings.language);
               continue;
             }
 
@@ -289,9 +289,9 @@ export const VoiceEngineProvider: React.FC<{ children: React.ReactNode }> = ({
             if (!cleaned) {
               await db.voiceInbox.update(item.id, {
                 status: 'unclear',
-                errorReason: 'தெளிவாக புரியவில்லை · Could not understand speech',
+                errorReason: 'Could not understand speech clearly',
               });
-              await speakAloud('Sorry, marubadiyum sollunga');
+              await speakAloud('Sorry, please say that again', settings.language);
               continue;
             }
 
@@ -326,7 +326,7 @@ export const VoiceEngineProvider: React.FC<{ children: React.ReactNode }> = ({
               status: 'unclear',
               errorReason: err instanceof Error ? err.message : 'Transcription error',
             });
-            await speakAloud('Sorry, marubadiyum sollunga');
+            await speakAloud('Sorry, please say that again', settings.language);
           }
         }
       } finally {
@@ -382,7 +382,7 @@ export const VoiceEngineProvider: React.FC<{ children: React.ReactNode }> = ({
         captureRef.current = null;
         setIsRecording(false);
         setMicLevel(0);
-        await speakAloud('Microphone permission thevai');
+        await speakAloud('Microphone permission is required', settings.language);
       }
     },
     [isRecording]

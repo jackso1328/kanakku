@@ -175,9 +175,9 @@ export async function executeConfirmedAction(
       const remCopy = reminder;
       window.setTimeout(() => {
         if (Notification.permission === 'granted') {
-          new Notification(`கணக்கு நினைவூட்டல் · ${remCopy.customerNameTamil}`, {
+          new Notification(`Kanakku Reminder · ${remCopy.customerName}`, {
             body: remCopy.amount
-              ? `₹${remCopy.amount.toLocaleString('en-IN')} பாக்கி நினைவூட்டல்`
+              ? `₹${remCopy.amount.toLocaleString('en-IN')} credit reminder`
               : remCopy.note,
           });
         }
@@ -197,9 +197,11 @@ export async function executeConfirmedAction(
       ? buildCustomerWhatsAppUrl({
           phone: customer!.phone,
           customerNameTamil: customer!.nameTamil,
+          customerNameRoman: customer!.nameRoman,
           amount: effectiveAmount,
           upiId: settings.upiId,
           shopName: settings.shopName,
+          lang: settings.language,
         })
       : undefined;
 

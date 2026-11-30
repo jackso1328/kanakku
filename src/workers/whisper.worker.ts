@@ -144,7 +144,7 @@ self.addEventListener('message', async (event: MessageEvent) => {
       audio: Float32Array;
       modelId: string;
       modelBase?: string;
-      language: 'ta' | 'en' | 'auto';
+      language: 'ta' | 'en' | 'hi' | 'auto';
     };
 
     try {
@@ -158,6 +158,8 @@ self.addEventListener('message', async (event: MessageEvent) => {
         options.language = 'tamil';
       } else if (language === 'en') {
         options.language = 'english';
+      } else if (language === 'hi') {
+        options.language = 'hindi';
       }
 
       const output = await pipe(audio, options);

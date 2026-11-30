@@ -3,9 +3,30 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import { seedDemoData } from '../db/seed';
 import { useVoiceEngine } from '../context/VoiceEngineContext';
+import { getUiStrings } from '../lib/i18n';
 import { exportLedgerCsv } from '../lib/ledgerActions';
 import { CheckIcon, DownloadIcon, MicIcon, TrashIcon } from '../components/Icons';
-import type { SpeechLanguage, WhisperModelId } from '../types';
+import type { AppLanguage, SpeechLanguage, WhisperModelId } from '../types';
+
+const DISPLAY_LANG_OPTIONS: Array<{
+  id: AppLanguage;
+  primary: string;
+  secondary: string;
+}> = [
+  { id: 'en', primary: 'English (Default)', secondary: 'All menus, charts & labels in English' },
+  { id: 'ta', primary: 'Tamil (தமிழ்)', secondary: 'அனைத்து மெனுக்களும் தமிழில்' },
+  { id: 'hi', primary: 'Hindi (हिन्दी)', secondary: 'सभी मेनू और लेबल हिन्दी में' },
+];
+
+const AGENT_RESPONSE_LANG_OPTIONS: Array<{
+  id: SpeechLanguage;
+  primary: string;
+  secondary: string;
+}> = [
+  { id: 'en', primary: 'English (Default)', secondary: 'Agent responds & listens in English' },
+  { id: 'ta', primary: 'Tamil (தமிழ்)', secondary: 'Agent responds & listens in Tamil' },
+  { id: 'hi', primary: 'Hindi (हिन्दी)', secondary: 'Agent responds & listens in Hindi' },
+];
 
 const MODEL_OPTIONS: Array<{
   id: WhisperModelId;
@@ -23,26 +44,20 @@ const MODEL_OPTIONS: Array<{
     id: 'onnx-community/whisper-base',
     title: 'whisper-base (Default)',
     sizeNote: '~75 MB · Balanced',
-    desc: 'Balanced English + Tamil accuracy',
+    desc: 'Balanced English, Hindi & Tamil accuracy',
   },
   {
     id: 'onnx-community/whisper-small',
     title: 'whisper-small',
     sizeNote: '~240 MB · Higher accuracy',
-    desc: 'Best mixed Tanglish & Tamil recognition',
+    desc: 'Best multilingual recognition',
   },
-];
-
-const LANG_OPTIONS: Array<{ id: SpeechLanguage; primary: string; secondary: string }> = [
-  { id: 'en', primary: 'English (Default)', secondary: 'English UI + Speech' },
-  { id: 'ta', primary: 'Tamil · தமிழ்', secondary: 'தமிழ் UI + Speech' },
-  { id: 'auto', primary: 'Auto detect', secondary: 'English UI + Multilingual Speech' },
 ];
 
 function normalizeSpokenUpi(raw: string): string {
   const cleaned = raw
     .toLowerCase()
-    .replace(/\s+at\s+|\s+அட்\s+/gi, '@')
+    .replace(/\s+at\s+/gi, '@')
     .replace(/\s+dot\s+/gi, '.')
     .replace(/[^a-z0-9@._-]/g, '');
   if (cleaned.includes('@')) return cleaned;
@@ -59,6 +74,8 @@ export const SettingsPage: React.FC = () => {
     updateSettings,
     captureShortSnippet,
   } = useVoiceEngine();
+
+  const t = getUiStrings(settings.uiLanguage);
 
   const entries =
     useLiveQuery(() => db.ledgerEntries.toArray(), [], []) || [];
@@ -113,26 +130,48 @@ export const SettingsPage: React.FC = () => {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
         <div>
           <h1 className="section-title-ta" style={{ fontSize: '1.35rem' }}>
-            Settings
-            <span className="section-title-en">அமைப்புகள்</span>
+            {t.settingsTitle}
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-            All store records live 100% locally in your browser's IndexedDB — no backend servers or API keys.
+            {t.settingsDesc}
           </p>
         </div>
         {statusToast && <span className="saved-pill">{statusToast}</span>}
       </div>
 
-      {/* 1. LANGUAGE SETTING */}
+      {/* SECTION 1: DISPLAY TEXT LANGUAGE (English, Tamil, Hindi) */}
       <section className="card">
-        <div className="section-header">
-          <h2 className="section-title-ta">
-            App & Speech Language
-            <span className="section-title-en">மொழி</span>
-          </h2>
+        <div className="section-header" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+          <h2 className="section-title-ta">{t.displayLangTitle}</h2>
+          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
+            {t.displayLangDesc}
+          </p>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
-          {LANG_OPTIONS.map((opt) => (
+          {DISPLAY_LANG_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              className={`pill-btn ${settings.uiLanguage === opt.id ? 'active' : ''}`}
+              onClick={() => updateSettings({ uiLanguage: opt.id })}
+            >
+              <div>{opt.primary}</div>
+              <div style={{ fontSize: '0.75rem', opacity: 0.85 }}>{opt.secondary}</div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* SECTION 2: AGENT RESPONSE & VOICE LANGUAGE (English, Tamil, Hindi) */}
+      <section className="card">
+        <div className="section-header" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+          <h2 className="section-title-ta">{t.agentLangTitle}</h2>
+          <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
+            {t.agentLangDesc}
+          </p>
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+          {AGENT_RESPONSE_LANG_OPTIONS.map((opt) => (
             <button
               key={opt.id}
               type="button"
@@ -146,19 +185,19 @@ export const SettingsPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. WHISPER MODEL CHOICE */}
+      {/* 3. WHISPER MODEL CHOICE */}
       <section className="card">
         <div className="section-header">
           <h2 className="section-title-ta">
-            On-Device Whisper Model
+            {t.whisperModelTitle}
             <span className="section-title-en">WebGPU / WASM</span>
           </h2>
           <span className="badge badge-voice">
             {modelStatus === 'ready'
-              ? 'Ready, works offline'
+              ? t.modelReady
               : modelStatus === 'downloading'
-                ? `Downloading ${downloadPercent}%`
-                : 'Model not downloaded'}
+                ? `${t.modelDownloading} ${downloadPercent}%`
+                : t.modelNotDownloaded}
           </span>
         </div>
 
@@ -203,21 +242,21 @@ export const SettingsPage: React.FC = () => {
             <DownloadIcon size={18} />
             <span>
               {modelStatus === 'downloading'
-                ? `Downloading ${downloadPercent}%...`
+                ? `${t.modelDownloading} ${downloadPercent}%...`
                 : modelStatus === 'ready'
-                  ? 'Model ready offline ✓'
-                  : 'Download selected model'}
+                  ? `${t.modelReady} ✓`
+                  : t.downloadModel}
             </span>
           </button>
         </div>
       </section>
 
-      {/* 3. UPI ID (Zero-typing tap/paste/voice UI) */}
+      {/* 4. UPI ID */}
       <section className="card">
         <div className="section-header">
           <h2 className="section-title-ta">
-            Store UPI ID
-            <span className="section-title-en">Included in WhatsApp payment links (no typing)</span>
+            {t.upiTitle}
+            <span className="section-title-en">{t.upiDesc}</span>
           </h2>
         </div>
 
@@ -237,10 +276,10 @@ export const SettingsPage: React.FC = () => {
         >
           <div>
             <div style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
-              Saved UPI ID
+              {t.savedUpiLabel}
             </div>
             <div style={{ fontSize: '1.1rem', fontWeight: 700 }}>
-              {settings.upiId || 'Not set (WhatsApp draft omits upi:// link)'}
+              {settings.upiId || t.upiNotSet}
             </div>
           </div>
 
@@ -251,7 +290,7 @@ export const SettingsPage: React.FC = () => {
               onClick={() => updateSettings({ upiId: '' })}
             >
               <TrashIcon size={16} />
-              <span>Clear</span>
+              <span>{t.clearBtn}</span>
             </button>
           )}
         </div>
@@ -263,7 +302,7 @@ export const SettingsPage: React.FC = () => {
             onClick={handlePasteUpiFromClipboard}
           >
             <CheckIcon size={18} />
-            <span>Paste UPI from Clipboard</span>
+            <span>{t.pasteUpiBtn}</span>
           </button>
 
           <button
@@ -272,9 +311,7 @@ export const SettingsPage: React.FC = () => {
             onClick={handleSpeakUpi}
           >
             <MicIcon size={18} />
-            <span>
-              {listeningUpi ? 'Listening...' : 'Speak UPI ID'}
-            </span>
+            <span>{listeningUpi ? t.listeningNow : t.speakUpiBtn}</span>
           </button>
 
           <button
@@ -285,19 +322,17 @@ export const SettingsPage: React.FC = () => {
               showToast('Set sample UPI: muruganstores@okicici ✓');
             }}
           >
-            <span>Use sample (muruganstores@okicici)</span>
+            <span>{t.useSampleUpiBtn}</span>
           </button>
         </div>
       </section>
 
-      {/* 4. EXPORT CSV & RESET DEMO DATA */}
+      {/* 5. EXPORT CSV & RESET DEMO DATA */}
       <section className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div>
-          <h2 className="section-title-ta">
-            Export CSV & Reset Demo Data
-          </h2>
+          <h2 className="section-title-ta">{t.exportResetTitle}</h2>
           <p style={{ margin: '4px 0 0', fontSize: '0.86rem', color: 'var(--ink-muted)' }}>
-            Download an Excel-ready UTF-8 CSV of all customers and ledger entries, or restore the 12 seeded demo customers.
+            {t.exportResetDesc}
           </p>
         </div>
 
@@ -308,7 +343,7 @@ export const SettingsPage: React.FC = () => {
             onClick={() => exportLedgerCsv(customers, entries)}
           >
             <DownloadIcon size={18} />
-            <span>Export CSV</span>
+            <span>{t.exportCsvBtn}</span>
           </button>
 
           {!confirmReset ? (
@@ -317,7 +352,7 @@ export const SettingsPage: React.FC = () => {
               className="btn"
               onClick={() => setConfirmReset(true)}
             >
-              <span>Reset demo data</span>
+              <span>{t.resetDemoBtn}</span>
             </button>
           ) : (
             <div style={{ display: 'flex', gap: 8 }}>
@@ -327,14 +362,14 @@ export const SettingsPage: React.FC = () => {
                 style={{ background: 'var(--overdue)', borderColor: 'var(--overdue)' }}
                 onClick={handleResetDemo}
               >
-                <span>Confirm reset</span>
+                <span>{t.confirmResetBtn}</span>
               </button>
               <button
                 type="button"
                 className="btn"
                 onClick={() => setConfirmReset(false)}
               >
-                <span>Cancel</span>
+                <span>{t.cancelBtn}</span>
               </button>
             </div>
           )}

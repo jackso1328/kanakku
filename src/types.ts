@@ -10,7 +10,9 @@ export type WhisperModelId =
   | 'onnx-community/whisper-base'
   | 'onnx-community/whisper-small';
 
-export type SpeechLanguage = 'ta' | 'en' | 'auto';
+export type AppLanguage = 'en' | 'ta' | 'hi';
+
+export type SpeechLanguage = 'en' | 'ta' | 'hi' | 'auto';
 
 export type ModelStatusState =
   | 'not_downloaded'
@@ -106,7 +108,8 @@ export interface VoiceInboxItem {
 
 export interface AppSettings {
   id: 'singleton';
-  language: SpeechLanguage;
+  uiLanguage: AppLanguage;
+  language: SpeechLanguage; // Agent response & voice language
   modelId: WhisperModelId;
   upiId: string;
   shopName: string;
@@ -114,4 +117,5 @@ export interface AppSettings {
   voiceEntriesCount: number;
   modelCachedIds: WhisperModelId[];
   defaultEnMigrated?: boolean;
+  defaultEnV2Migrated?: boolean;
 }

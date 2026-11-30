@@ -56,8 +56,11 @@ describe('Voice rule parser — four required sample phrases', () => {
     expect(res.confidence).toBeGreaterThanOrEqual(0.75);
     expect(res.clarificationNeeded).toBeUndefined();
 
-    const summary = buildConfirmationSummary(res);
-    expect(summary.speechText).toBe('Selvi akka, 180 rupees, kadan. Sariya?');
+    const summaryEn = buildConfirmationSummary(res, 'en');
+    expect(summaryEn.speechText).toBe('Selvi akka, 180 rupees, credit. Correct?');
+
+    const summaryTa = buildConfirmationSummary(res, 'ta');
+    expect(summaryTa.speechText).toBe('Selvi akka, 180 rupees, kadan. Sariya?');
   });
 
   it('parses sample 2: Ramesh-ku 500 udhaar with tomorrow reminder', () => {

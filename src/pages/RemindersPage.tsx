@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import { useVoiceEngine } from '../context/VoiceEngineContext';
+import { getUiStrings } from '../lib/i18n';
 import { formatINR } from '../lib/ledgerActions';
 import { buildCustomerWhatsAppUrl } from '../lib/parser';
 import { BellIcon, CheckIcon, MessageIcon } from '../components/Icons';
@@ -10,7 +11,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const RemindersPage: React.FC = () => {
   const { settings, customers } = useVoiceEngine();
-  const isTa = settings.language === 'ta';
+  const t = getUiStrings(settings.uiLanguage);
+  const isTa = settings.uiLanguage === 'ta';
 
   const [notifStatus, setNotifStatus] = useState<string>(
     typeof window !== 'undefined' && 'Notification' in window
@@ -59,20 +61,17 @@ export const RemindersPage: React.FC = () => {
       >
         <div>
           <h1 className="section-title-ta" style={{ fontSize: '1.35rem' }}>
-            {isTa ? 'நினைவூட்டல்கள்' : `Reminders (${pendingReminders.length} open)`}
-            <span className="section-title-en">
-              {isTa ? `Reminders (${pendingReminders.length})` : 'நினைவூட்டல்'}
-            </span>
+            {t.remindersTitle} ({pendingReminders.length})
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-            Local notifications and prefilled WhatsApp links (never auto-sent).
+            {t.remindersDesc}
           </p>
         </div>
 
         {notifStatus !== 'granted' && notifStatus !== 'unsupported' && (
           <button type="button" className="btn btn-soft" onClick={enableNotifications}>
             <BellIcon size={18} />
-            <span>Enable local notifications</span>
+            <span>{t.enableNotif}</span>
           </button>
         )}
       </div>
@@ -80,7 +79,7 @@ export const RemindersPage: React.FC = () => {
       {pendingReminders.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '40px 20px' }}>
           <p style={{ fontSize: '1.08rem', fontWeight: 600, margin: '0 0 6px' }}>
-            No pending reminders
+            {t.noPendingReminders}
           </p>
           <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
             Say e.g. "Ramesh-ku 500 udhaar, naalaikku reminder" to schedule one by voice.
@@ -100,9 +99,11 @@ export const RemindersPage: React.FC = () => {
                 ? buildCustomerWhatsAppUrl({
                     phone: cust?.phone,
                     customerNameTamil: rem.customerNameTamil,
+                    customerNameRoman: rem.customerName,
                     amount: amt,
                     upiId: settings.upiId,
                     shopName: settings.shopName,
+                    lang: settings.language,
                   })
                 : null;
 
@@ -119,14 +120,13 @@ export const RemindersPage: React.FC = () => {
                     <strong style={{ fontSize: '1.08rem' }}>
                       {isTa ? rem.customerNameTamil : rem.customerName}
                     </strong>
-                    <span style={{ fontSize: '0.84rem', color: 'var(--ink-muted)' }}>
-                      ({isTa ? rem.customerName : rem.customerNameTamil})
-                    </span>
                     {isOverdue && (
-                      <span className="badge badge-overdue">Overdue ({dueStr})</span>
+                      <span className="badge badge-overdue">
+                        {t.overdueLabel} ({dueStr})
+                      </span>
                     )}
                     {isToday && (
-                      <span className="badge badge-voice">Due today</span>
+                      <span className="badge badge-voice">{t.dueTodayLabel}</span>
                     )}
                     {!isOverdue && !isToday && (
                       <span className="badge">{dueStr}</span>
@@ -147,7 +147,7 @@ export const RemindersPage: React.FC = () => {
                       className="btn btn-soft"
                     >
                       <MessageIcon size={18} />
-                      <span>WhatsApp</span>
+                      <span>{t.whatsappBtn}</span>
                     </a>
                   )}
 
@@ -156,7 +156,7 @@ export const RemindersPage: React.FC = () => {
                     className="btn"
                     onClick={() => snoozeTomorrow(rem.id)}
                   >
-                    <span>Snooze tomorrow</span>
+                    <span>{t.snoozeTomorrow}</span>
                   </button>
 
                   <button
@@ -165,7 +165,7 @@ export const RemindersPage: React.FC = () => {
                     onClick={() => markDone(rem.id)}
                   >
                     <CheckIcon size={18} />
-                    <span>Mark done</span>
+                    <span>{t.markDone}</span>
                   </button>
                 </div>
               </div>
@@ -177,15 +177,13 @@ export const RemindersPage: React.FC = () => {
       {completedReminders.length > 0 && (
         <section className="card">
           <h2 className="section-title-ta" style={{ marginBottom: 10 }}>
-            Completed ({completedReminders.length})
+            {t.completedTitle} ({completedReminders.length})
           </h2>
           <div className="list-stack">
             {completedReminders.slice(0, 6).map((r) => (
               <div key={r.id} className="list-row">
-                <span>
-                  {r.customerName} ({r.customerNameTamil})
-                </span>
-                <span className="badge">Done ✓</span>
+                <span>{isTa ? r.customerNameTamil : r.customerName}</span>
+                <span className="badge">{t.doneBtn} ✓</span>
               </div>
             ))}
           </div>

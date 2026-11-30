@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import { useVoiceEngine } from '../context/VoiceEngineContext';
+import { getUiStrings } from '../lib/i18n';
 import {
   BellIcon,
   DownloadIcon,
@@ -23,10 +24,9 @@ export const Layout: React.FC = () => {
     modelStatus,
     downloadPercent,
     downloadModel,
-    updateSettings,
   } = useVoiceEngine();
 
-  const isTa = settings.language === 'ta';
+  const t = getUiStrings(settings.uiLanguage);
 
   const inboxCount =
     useLiveQuery(
@@ -50,12 +50,12 @@ export const Layout: React.FC = () => {
 
   const statusChipLabel =
     modelStatus === 'not_downloaded'
-      ? 'Model not downloaded'
+      ? t.modelNotDownloaded
       : modelStatus === 'downloading'
-        ? `Downloading ${downloadPercent}%`
+        ? `${t.modelDownloading} ${downloadPercent}%`
         : modelStatus === 'ready'
-          ? 'Ready, works offline'
-          : 'Model download retry';
+          ? t.modelReady
+          : t.modelError;
 
   return (
     <div className="app-shell">
@@ -63,15 +63,11 @@ export const Layout: React.FC = () => {
         <div className="brand-block">
           <div className="brand-tamil">
             <span className="brand-mark" aria-hidden="true">
-              {isTa ? 'க' : 'K'}
+              {settings.uiLanguage === 'ta' ? 'க' : settings.uiLanguage === 'hi' ? 'क' : 'K'}
             </span>
-            <span>{isTa ? 'கணக்கு' : 'Kanakku'}</span>
+            <span>{t.brandTitle}</span>
           </div>
-          <div className="brand-sub">
-            {isTa
-              ? 'Kanakku · குரல் கடன் குறிப்பேடு'
-              : 'Voice Credit Notebook · கணக்கு'}
-          </div>
+          <div className="brand-sub">{t.brandSub}</div>
         </div>
 
         <nav className="nav-list">
@@ -82,8 +78,7 @@ export const Layout: React.FC = () => {
           >
             <TodayIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">{isTa ? 'இன்று' : 'Today'}</span>
-              <span className="nav-label-en">{isTa ? 'Today' : 'இன்று'}</span>
+              <span className="nav-label-ta">{t.navToday}</span>
             </span>
           </NavLink>
 
@@ -93,8 +88,7 @@ export const Layout: React.FC = () => {
           >
             <InboxIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">{isTa ? 'குரல் பெட்டி' : 'Voice inbox'}</span>
-              <span className="nav-label-en">{isTa ? 'Voice inbox' : 'குரல் பெட்டி'}</span>
+              <span className="nav-label-ta">{t.navInbox}</span>
             </span>
             {inboxCount > 0 && <span className="nav-badge">{inboxCount}</span>}
           </NavLink>
@@ -105,8 +99,7 @@ export const Layout: React.FC = () => {
           >
             <UsersIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">{isTa ? 'கடன்' : 'Kadan'}</span>
-              <span className="nav-label-en">{isTa ? 'Customers' : 'வாடிக்கையாளர்'}</span>
+              <span className="nav-label-ta">{t.navCustomers}</span>
             </span>
           </NavLink>
 
@@ -116,8 +109,7 @@ export const Layout: React.FC = () => {
           >
             <BellIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">{isTa ? 'நினைவூட்டல்' : 'Reminders'}</span>
-              <span className="nav-label-en">{isTa ? 'Reminders' : 'நினைவூட்டல்'}</span>
+              <span className="nav-label-ta">{t.navReminders}</span>
             </span>
             {dueRemindersCount > 0 && (
               <span className="nav-badge nav-badge-overdue">
@@ -132,45 +124,22 @@ export const Layout: React.FC = () => {
           >
             <SettingsIcon />
             <span className="nav-labels">
-              <span className="nav-label-ta">{isTa ? 'அமைப்புகள்' : 'Settings'}</span>
-              <span className="nav-label-en">{isTa ? 'Settings' : 'அமைப்புகள்'}</span>
+              <span className="nav-label-ta">{t.navSettings}</span>
             </span>
           </NavLink>
         </nav>
 
-        <div className="rail-footer">
-          {isTa
-            ? '100% ஆஃப்லைன் · On-device IndexedDB & Whisper'
-            : '100% Offline · On-device IndexedDB & Whisper'}
-        </div>
+        <div className="rail-footer">{t.railFooter}</div>
       </aside>
 
       <div className="main-area">
         <header className="top-header">
           <div className="header-shop">
-            <span className="header-shop-title">
-              {isTa ? 'முருகன் ஸ்டோர்ஸ் · Murugan Stores' : 'Murugan Stores'}
-            </span>
-            <span className="header-shop-sub">
-              {isTa
-                ? 'கோயம்புத்தூர் மளிகை · Coimbatore Provision Store'
-                : 'Coimbatore Provision Store · கோயம்புத்தூர் மளிகை'}
-            </span>
+            <span className="header-shop-title">{t.shopName}</span>
+            <span className="header-shop-sub">{t.shopSub}</span>
           </div>
 
           <div className="header-actions">
-            {/* One-tap English / Tamil toggle */}
-            <button
-              type="button"
-              className="btn btn-compact"
-              onClick={() =>
-                updateSettings({ language: isTa ? 'en' : 'ta' })
-              }
-              title="Switch website & voice language"
-            >
-              <span>{isTa ? 'EN · English' : 'தமிழ் · Tamil'}</span>
-            </button>
-
             <div className="model-chip-group" role="status">
               <span
                 className={`status-dot ${

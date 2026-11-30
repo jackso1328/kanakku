@@ -1,4 +1,4 @@
-import type { ActionIntent, Customer, ParsedAction } from '../types';
+import type { ActionIntent, Customer, ParsedAction, SpeechLanguage } from '../types';
 import {
   normalizeSentence,
   similarityScore,
@@ -618,13 +618,17 @@ export function parseVoiceTranscript(
 }
 
 /**
- * Builds the concise spoken confirmation prompt ("Selvi akka, 180 rupees, kadan. Sariya?")
- * and matching large-type Tamil + Tanglish display line.
+ * Builds the concise spoken confirmation prompt and display summary
+ * in the selected Agent Response language (English default, Tamil, or Hindi).
  */
-export function buildConfirmationSummary(action: ParsedAction): {
+export function buildConfirmationSummary(
+  action: ParsedAction,
+  agentLang: SpeechLanguage = 'en'
+): {
   speechText: string;
   displayTamil: string;
   displaySub: string;
+  displayPrimary: string;
 } {
   const whoSpeech =
     action.spokenCustomerName ||
@@ -636,43 +640,127 @@ export function buildConfirmationSummary(action: ParsedAction): {
     'வாடிக்கையாளர்';
 
   const amtSpeech = action.amount ? `${action.amount} rupees` : '';
-  const amtTamil = action.amount
+  const amtFormatted = action.amount
     ? `₹${action.amount.toLocaleString('en-IN')}`
     : '';
 
+  if (agentLang === 'hi') {
+    const remHi = action.alsoScheduleReminder && action.dueLabel ? ', रिमाइंडर के साथ' : '';
+    if (action.intent === 'ledger_credit') {
+      return {
+        speechText: `${whoSpeech}, ${amtSpeech} उधार${remHi}. सही है?`,
+        displayPrimary: `${whoSpeech} · ${amtFormatted} उधार${remHi}. सही है?`,
+        displayTamil: `${whoTamil} · ${amtFormatted} கடன். சரியா?`,
+        displaySub: `${whoSpeech}, ${amtSpeech}, credit. Correct?`,
+      };
+    }
+    if (action.intent === 'ledger_payment') {
+      return {
+        speechText: `${whoSpeech}, ${amtSpeech} जमा हुए. सही है?`,
+        displayPrimary: `${whoSpeech} · ${amtFormatted} भुगतान प्राप्त. सही है?`,
+        displayTamil: `${whoTamil} · ${amtFormatted} வரவு. சரியா?`,
+        displaySub: `${whoSpeech}, ${amtSpeech}, payment received. Correct?`,
+      };
+    }
+    if (action.intent === 'customer_message') {
+      return {
+        speechText: `${whoSpeech}, ${amtSpeech ? amtSpeech + ' बकाया, ' : ''}व्हाट्सएप संदेश भेजें?`,
+        displayPrimary: `${whoSpeech} · ${amtFormatted ? amtFormatted + ' बकाया · ' : ''}व्हाट्सएप संदेश तैयार करें?`,
+        displayTamil: `${whoTamil} · வாட்ஸ்அப் செய்தி`,
+        displaySub: `Draft WhatsApp message for ${whoSpeech}.`,
+      };
+    }
+    if (action.intent === 'reminder') {
+      return {
+        speechText: `${whoSpeech}, रिमाइंडर सेट करें. सही है?`,
+        displayPrimary: `${whoSpeech} · ${amtFormatted ? amtFormatted + ' · ' : ''}रिमाइंडर. सही है?`,
+        displayTamil: `${whoTamil} · நினைவூட்டல்`,
+        displaySub: `Schedule reminder for ${whoSpeech}.`,
+      };
+    }
+  }
+
+  if (agentLang === 'ta') {
+    switch (action.intent) {
+      case 'ledger_credit': {
+        const remSpeech = action.alsoScheduleReminder && action.dueLabel ? `, reminder` : '';
+        const remTamil = action.alsoScheduleReminder && action.dueLabel ? ` · ${action.dueLabel.split(' ')[0]} நினைவூட்டல்` : '';
+        return {
+          speechText: `${whoSpeech}, ${amtSpeech}, kadan${remSpeech}. Sariya?`,
+          displayPrimary: `${whoTamil} · ${amtFormatted} கடன்${remTamil}. சரியா?`,
+          displayTamil: `${whoTamil} · ${amtFormatted} கடன்${remTamil}. சரியா?`,
+          displaySub: `${whoSpeech}, ${amtSpeech}, kadan${remSpeech}. Sariya?`,
+        };
+      }
+      case 'ledger_payment':
+        return {
+          speechText: `${whoSpeech}, ${amtSpeech}, thiruppi kuduthaanga. Sariya?`,
+          displayPrimary: `${whoTamil} · ${amtFormatted} வரவு (திரும்ப கொடுத்தாங்க). சரியா?`,
+          displayTamil: `${whoTamil} · ${amtFormatted} வரவு (திரும்ப கொடுத்தாங்க). சரியா?`,
+          displaySub: `${whoSpeech}, ${amtSpeech}, payment received. Sariya?`,
+        };
+      case 'customer_message':
+        return {
+          speechText: `${whoSpeech}, ${amtSpeech ? amtSpeech + ' baaki, ' : ''}WhatsApp message anuppava? Sariya?`,
+          displayPrimary: `${whoTamil} · ${amtFormatted ? amtFormatted + ' பாக்கி · ' : ''}வாட்ஸ்அப் செய்தி தயாரிக்கவா? சரியா?`,
+          displayTamil: `${whoTamil} · ${amtFormatted ? amtFormatted + ' பாக்கி · ' : ''}வாட்ஸ்அப் செய்தி தயாரிக்கவா? சரியா?`,
+          displaySub: `${whoSpeech}, draft WhatsApp reminder${amtSpeech ? ' (' + amtSpeech + ')' : ''}. Sariya?`,
+        };
+      case 'reminder':
+        return {
+          speechText: `${whoSpeech}, ${action.dueLabel ? action.dueLabel.split(' ')[0] + ' ' : ''}reminder. Sariya?`,
+          displayPrimary: `${whoTamil} · ${amtFormatted ? amtFormatted + ' · ' : ''}${action.dueLabel || 'நினைவூட்டல்'}. சரியா?`,
+          displayTamil: `${whoTamil} · ${amtFormatted ? amtFormatted + ' · ' : ''}${action.dueLabel || 'நினைவூட்டல்'}. சரியா?`,
+          displaySub: `${whoSpeech}, schedule reminder. Sariya?`,
+        };
+      default:
+        return {
+          speechText: `${whoSpeech}, kurippu ezhuthava? Sariya?`,
+          displayPrimary: `${whoTamil} · குறிப்பு: "${action.rawTranscript}". சரியா?`,
+          displayTamil: `${whoTamil} · குறிப்பு: "${action.rawTranscript}". சரியா?`,
+          displaySub: `Save note for ${whoSpeech}. Sariya?`,
+        };
+    }
+  }
+
+  // Default: English agent response
   switch (action.intent) {
     case 'ledger_credit': {
-      const remSpeech = action.alsoScheduleReminder && action.dueLabel ? `, reminder` : '';
-      const remTamil = action.alsoScheduleReminder && action.dueLabel ? ` · ${action.dueLabel.split(' ')[0]} நினைவூட்டல்` : '';
+      const remEn = action.alsoScheduleReminder && action.dueLabel ? `, with reminder` : '';
       return {
-        speechText: `${whoSpeech}, ${amtSpeech}, kadan${remSpeech}. Sariya?`,
-        displayTamil: `${whoTamil} · ${amtTamil} கடன்${remTamil}. சரியா?`,
-        displaySub: `${whoSpeech}, ${amtSpeech}, kadan${remSpeech}. Sariya?`,
+        speechText: `${whoSpeech}, ${amtSpeech}, credit${remEn}. Correct?`,
+        displayPrimary: `${whoSpeech} · ${amtFormatted} credit${remEn}. Correct?`,
+        displayTamil: `${whoTamil} · ${amtFormatted} கடன். சரியா?`,
+        displaySub: `${whoSpeech}, ${amtSpeech}, credit${remEn}.`,
       };
     }
     case 'ledger_payment':
       return {
-        speechText: `${whoSpeech}, ${amtSpeech}, thiruppi kuduthaanga. Sariya?`,
-        displayTamil: `${whoTamil} · ${amtTamil} வரவு (திரும்ப கொடுத்தாங்க). சரியா?`,
-        displaySub: `${whoSpeech}, ${amtSpeech}, payment received. Sariya?`,
+        speechText: `${whoSpeech}, ${amtSpeech}, payment received. Correct?`,
+        displayPrimary: `${whoSpeech} · ${amtFormatted} payment received. Correct?`,
+        displayTamil: `${whoTamil} · ${amtFormatted} வரவு. சரியா?`,
+        displaySub: `${whoSpeech}, ${amtSpeech}, payment received.`,
       };
     case 'customer_message':
       return {
-        speechText: `${whoSpeech}, ${amtSpeech ? amtSpeech + ' baaki, ' : ''}WhatsApp message anuppava? Sariya?`,
-        displayTamil: `${whoTamil} · ${amtTamil ? amtTamil + ' பாக்கி · ' : ''}வாட்ஸ்அப் செய்தி தயாரிக்கவா? சரியா?`,
-        displaySub: `${whoSpeech}, draft WhatsApp reminder${amtSpeech ? ' (' + amtSpeech + ')' : ''}. Sariya?`,
+        speechText: `${whoSpeech}, ${amtSpeech ? amtSpeech + ' balance, ' : ''}draft WhatsApp message. Correct?`,
+        displayPrimary: `${whoSpeech} · ${amtFormatted ? amtFormatted + ' balance · ' : ''}Draft WhatsApp message?`,
+        displayTamil: `${whoTamil} · வாட்ஸ்அப் செய்தி`,
+        displaySub: `${whoSpeech}, draft WhatsApp reminder.`,
       };
     case 'reminder':
       return {
-        speechText: `${whoSpeech}, ${action.dueLabel ? action.dueLabel.split(' ')[0] + ' ' : ''}reminder. Sariya?`,
-        displayTamil: `${whoTamil} · ${amtTamil ? amtTamil + ' · ' : ''}${action.dueLabel || 'நினைவூட்டல்'}. சரியா?`,
-        displaySub: `${whoSpeech}, schedule reminder. Sariya?`,
+        speechText: `${whoSpeech}, schedule reminder. Correct?`,
+        displayPrimary: `${whoSpeech} · ${amtFormatted ? amtFormatted + ' · ' : ''}Schedule reminder?`,
+        displayTamil: `${whoTamil} · நினைவூட்டல்`,
+        displaySub: `${whoSpeech}, schedule reminder.`,
       };
     default:
       return {
-        speechText: `${whoSpeech}, kurippu ezhuthava? Sariya?`,
-        displayTamil: `${whoTamil} · குறிப்பு: "${action.rawTranscript}". சரியா?`,
-        displaySub: `Save note for ${whoSpeech}. Sariya?`,
+        speechText: `Save note for ${whoSpeech}. Correct?`,
+        displayPrimary: `${whoSpeech} · Note: "${action.rawTranscript}". Correct?`,
+        displayTamil: `${whoTamil} · குறிப்பு`,
+        displaySub: `Save note for ${whoSpeech}.`,
       };
   }
 }
@@ -683,6 +771,7 @@ const YES_KEYS = new Set(
     'sari', 'seri', 'சரி',
     'ok', 'okay', 'ஓகே',
     'yes', 'yeah', 'yep', 'correct', 'right', 'podu', 'ezhuthiko',
+    'haan', 'ha', 'sahi',
   ].map(toPhoneticKey)
 );
 
@@ -691,6 +780,7 @@ const NO_KEYS = new Set(
     'illa', 'illai', 'இல்ல', 'இல்லை',
     'venaam', 'vendaam', 'venam', 'vendam', 'வேணாம்', 'வேண்டாம்',
     'no', 'nope', 'wrong', 'thappu', 'தப்பு', 'maathu', 'மாத்து', 'cancel',
+    'nahi', 'nahin',
   ].map(toPhoneticKey)
 );
 
@@ -718,19 +808,30 @@ export function parseConfirmationReply(transcript: string): 'yes' | 'no' | 'unkn
  */
 export function buildWhatsAppDraft(params: {
   customerNameTamil: string;
+  customerNameRoman?: string;
   amount: number;
   upiId?: string;
   shopName?: string;
+  lang?: SpeechLanguage;
 }): { message: string; waUrl: string } {
-  const { customerNameTamil, amount, upiId, shopName } = params;
+  const { customerNameTamil, customerNameRoman, amount, upiId, shopName, lang = 'ta' } = params;
   const formattedAmt = `₹${amount.toLocaleString('en-IN')}`;
-  let message = `வணக்கம் ${customerNameTamil}, ${formattedAmt} பாக்கி இருக்கு, முடிஞ்சா அனுப்புங்க 🙏`;
+  const displayName = lang === 'ta' ? customerNameTamil : (customerNameRoman || customerNameTamil);
+
+  let message: string;
+  if (lang === 'en' || lang === 'auto') {
+    message = `Hello ${displayName}, a balance of ${formattedAmt} is pending at ${shopName || 'Murugan Stores'}. Please send when convenient 🙏`;
+  } else if (lang === 'hi') {
+    message = `नमस्ते ${displayName}, ${formattedAmt} बकाया है, कृपया सुविधा अनुसार भेजें 🙏`;
+  } else {
+    message = `வணக்கம் ${customerNameTamil}, ${formattedAmt} பாக்கி இருக்கு, முடிஞ்சா அனுப்புங்க 🙏`;
+  }
 
   if (upiId && upiId.trim()) {
     const cleanUpi = upiId.trim();
     const pn = encodeURIComponent(shopName || 'Murugan Stores');
     const upiLink = `upi://pay?pa=${encodeURIComponent(cleanUpi)}&pn=${pn}&am=${amount}&cu=INR`;
-    message += `\nUPI மூலம் செலுத்த: ${upiLink}`;
+    message += lang === 'ta' ? `\nUPI மூலம் செலுத்த: ${upiLink}` : `\nPay via UPI: ${upiLink}`;
   }
 
   return {
@@ -742,9 +843,11 @@ export function buildWhatsAppDraft(params: {
 export function buildCustomerWhatsAppUrl(params: {
   phone?: string;
   customerNameTamil: string;
+  customerNameRoman?: string;
   amount: number;
   upiId?: string;
   shopName?: string;
+  lang?: SpeechLanguage;
 }): { message: string; waUrl: string } {
   const draft = buildWhatsAppDraft(params);
   const digits = (params.phone || '').replace(/\D/g, '');

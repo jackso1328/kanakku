@@ -209,7 +209,7 @@ export const TopDebtorsBars: React.FC<TopDebtorsProps> = ({
   onSelectCustomer,
 }) => {
   const { settings } = useVoiceEngine();
-  const isTa = settings.language === 'ta';
+  const isTa = settings.uiLanguage === 'ta';
   const now = Date.now();
 
   const top5 = useMemo(
@@ -226,7 +226,7 @@ export const TopDebtorsBars: React.FC<TopDebtorsProps> = ({
   if (top5.length === 0) {
     return (
       <p style={{ color: 'var(--ink-muted)', margin: 0 }}>
-        {isTa ? 'நிலுவை கடன் இல்லை · No outstanding credit' : 'No outstanding credit'}
+        No outstanding credit
       </p>
     );
   }
@@ -260,10 +260,7 @@ export const TopDebtorsBars: React.FC<TopDebtorsProps> = ({
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', gap: 8 }}>
               <span style={{ fontWeight: 600, fontSize: '0.94rem', color: 'var(--ink)' }}>
-                {isTa ? c.nameTamil : c.nameRoman}{' '}
-                <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', fontWeight: 500 }}>
-                  ({isTa ? c.nameRoman : c.nameTamil})
-                </span>
+                {isTa ? c.nameTamil : c.nameRoman}
               </span>
               <span
                 style={{
@@ -304,7 +301,7 @@ interface AgeingBucketsProps {
 
 export const AgeingBucketsBar: React.FC<AgeingBucketsProps> = ({ customers }) => {
   const { settings } = useVoiceEngine();
-  const isTa = settings.language === 'ta';
+  const uiLang = settings.uiLanguage;
   const now = Date.now();
 
   const buckets = useMemo(() => {
@@ -337,31 +334,31 @@ export const AgeingBucketsBar: React.FC<AgeingBucketsProps> = ({ customers }) =>
       items: [
         {
           key: '0-7',
-          title: isTa ? '0–7 நாட்கள்' : '0–7 days',
-          sub: isTa ? `${c0_7} customers` : `${c0_7} customers · 0–7 நாட்கள்`,
+          title: uiLang === 'ta' ? '0–7 நாட்கள்' : uiLang === 'hi' ? '0–7 दिन' : '0–7 days',
+          sub: `${c0_7} customers`,
           amount: b0_7,
           color: '#2F6F5E',
           isOverdue: false,
         },
         {
           key: '8-30',
-          title: isTa ? '8–30 நாட்கள்' : '8–30 days',
-          sub: isTa ? `${c8_30} customers` : `${c8_30} customers · 8–30 நாட்கள்`,
+          title: uiLang === 'ta' ? '8–30 நாட்கள்' : uiLang === 'hi' ? '8–30 दिन' : '8–30 days',
+          sub: `${c8_30} customers`,
           amount: b8_30,
           color: '#739B8F',
           isOverdue: false,
         },
         {
           key: '30+',
-          title: isTa ? '30+ நாட்கள் (தாமதம்)' : '30+ days overdue',
-          sub: isTa ? `${c30Plus} overdue` : `${c30Plus} customers · தாமதம்`,
+          title: uiLang === 'ta' ? '30+ நாட்கள் (தாமதம்)' : uiLang === 'hi' ? '30+ दिन बकाया' : '30+ days overdue',
+          sub: `${c30Plus} overdue`,
           amount: b30Plus,
           color: '#B3412E',
           isOverdue: true,
         },
       ],
     };
-  }, [customers, now, isTa]);
+  }, [customers, now, uiLang]);
 
   const totalWidth = 600;
   let offsetX = 0;

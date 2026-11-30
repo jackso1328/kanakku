@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/database';
 import { useVoiceEngine } from '../context/VoiceEngineContext';
+import { getUiStrings } from '../lib/i18n';
 import { formatINR } from '../lib/ledgerActions';
 import {
   CheckIcon,
@@ -13,7 +14,7 @@ import {
 } from '../components/Icons';
 import type { VoiceInboxItem } from '../types';
 
-const AudioReplayButton: React.FC<{ blob: Blob }> = ({ blob }) => {
+const AudioReplayButton: React.FC<{ blob: Blob; label: string }> = ({ blob, label }) => {
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,7 +34,7 @@ const AudioReplayButton: React.FC<{ blob: Blob }> = ({ blob }) => {
   return (
     <button type="button" className="btn btn-compact" onClick={handlePlay}>
       <PlayIcon size={16} />
-      <span>Play audio</span>
+      <span>{label}</span>
     </button>
   );
 };
@@ -52,7 +53,7 @@ export const VoiceInboxPage: React.FC = () => {
     setSampleDrawerOpen,
   } = useVoiceEngine();
 
-  const isTa = settings.language === 'ta';
+  const t = getUiStrings(settings.uiLanguage);
 
   const items =
     useLiveQuery(
@@ -66,7 +67,7 @@ export const VoiceInboxPage: React.FC = () => {
       case 'pending':
         return 'Pending Whisper model';
       case 'transcribing':
-        return 'Listening / Understanding...';
+        return t.understandingNow;
       case 'awaiting_confirmation':
         return 'Awaiting confirmation';
       case 'unclear':
@@ -81,13 +82,10 @@ export const VoiceInboxPage: React.FC = () => {
       <div className="card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
         <div>
           <h1 className="section-title-ta" style={{ fontSize: '1.35rem' }}>
-            {isTa ? 'குரல் பெட்டி' : 'Voice inbox'}
-            <span className="section-title-en">
-              {isTa ? 'Voice inbox' : 'குரல் பெட்டி'}
-            </span>
+            {t.inboxTitle}
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--ink-muted)' }}>
-            Offline audio recordings are kept safely in IndexedDB until confirmed.
+            {t.inboxDesc}
           </p>
         </div>
 
@@ -98,7 +96,7 @@ export const VoiceInboxPage: React.FC = () => {
             onClick={() => toggleMainRecording()}
           >
             <MicIcon size={20} />
-            <span>{isRecording ? 'Stop recording' : 'New recording'}</span>
+            <span>{isRecording ? t.stopRecording : t.newRecording}</span>
           </button>
           <button
             type="button"
@@ -106,7 +104,7 @@ export const VoiceInboxPage: React.FC = () => {
             onClick={() => setSampleDrawerOpen(true)}
           >
             <ListPhraseIcon size={18} />
-            <span>Sample phrases</span>
+            <span>{t.samplePhrases}</span>
           </button>
         </div>
       </div>
@@ -114,17 +112,19 @@ export const VoiceInboxPage: React.FC = () => {
       {modelStatus !== 'ready' && items.some((i) => i.status === 'pending') && (
         <div className="demo-banner">
           <div>
-            <strong>Recordings saved offline ✓</strong>{' '}
+            <strong>{t.savedToast}</strong>{' '}
             <span style={{ color: 'var(--ink-muted)', fontSize: '0.88rem' }}>
               Download the Whisper model once to transcribe queued offline audio.
             </span>
           </div>
           {modelStatus === 'downloading' ? (
-            <span className="badge badge-voice">Downloading {downloadPercent}%</span>
+            <span className="badge badge-voice">
+              {t.modelDownloading} {downloadPercent}%
+            </span>
           ) : (
             <button type="button" className="btn btn-primary btn-compact" onClick={() => downloadModel()}>
               <DownloadIcon size={16} />
-              <span>Download Whisper</span>
+              <span>{t.downloadModel}</span>
             </button>
           )}
         </div>
@@ -133,10 +133,10 @@ export const VoiceInboxPage: React.FC = () => {
       {items.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '44px 20px' }}>
           <p style={{ fontSize: '1.1rem', fontWeight: 600, margin: '0 0 6px' }}>
-            No pending recordings in your Voice Inbox
+            {t.inboxEmptyTitle}
           </p>
           <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.9rem' }}>
-            Tap "New recording" or try a sample phrase to preview the confirmation flow.
+            {t.inboxEmptyDesc}
           </p>
         </div>
       ) : (
@@ -150,7 +150,7 @@ export const VoiceInboxPage: React.FC = () => {
                       item.source === 'voice' ? 'badge-voice' : 'badge-sample'
                     }`}
                   >
-                    {item.source === 'voice' ? 'by voice' : 'typed sample, not voice'}
+                    {item.source === 'voice' ? t.byVoice : 'typed sample, not voice'}
                   </span>
                   <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
                     {new Date(item.createdAt).toLocaleTimeString('en-IN', {
@@ -186,7 +186,9 @@ export const VoiceInboxPage: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                {item.audioBlob && <AudioReplayButton blob={item.audioBlob} />}
+                {item.audioBlob && (
+                  <AudioReplayButton blob={item.audioBlob} label={t.playAudio} />
+                )}
 
                 {item.status === 'awaiting_confirmation' && (
                   <button
@@ -195,7 +197,7 @@ export const VoiceInboxPage: React.FC = () => {
                     onClick={() => openConfirmForItem(item)}
                   >
                     <CheckIcon size={18} />
-                    <span>Confirm</span>
+                    <span>{t.confirmBtn}</span>
                   </button>
                 )}
 
@@ -205,7 +207,7 @@ export const VoiceInboxPage: React.FC = () => {
                     className="btn btn-soft"
                     onClick={() => retryTranscribeItem(item.id)}
                   >
-                    <span>Transcribe</span>
+                    <span>{t.transcribeBtn}</span>
                   </button>
                 )}
 
