@@ -163,7 +163,7 @@ Then set `VITE_MODEL_BASE=/models` in `.env` (see [`.env.example`](./.env.exampl
 
 ---
 
-## Deploying to GitHub Pages
+## Deploying to GitHub Pages (Under development)
 
 Kanakku ships with a ready-to-use GitHub Actions workflow in [`.github/workflows/pages.yml`](./.github/workflows/pages.yml):
 
